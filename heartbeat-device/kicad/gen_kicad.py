@@ -119,6 +119,33 @@ def xiao_footprint_text():
 '''
 
 
+def xiao_smd_footprint_text():
+    """XIAO をメイン基板に直接はんだ付けする版（キャスタレーション）。基板の向きに合わせて USB-C を -X に向けてある。
+    ピン位置は仮: 2.54 mm ピッチ、列間 15.24 mm。Seeed 公式フットプリントと照合すること。"""
+    pads = []
+    for i in range(7):                       # 1..7 = D0..D6 (USB 側から)
+        pads.append((str(i + 1), -7.62 + 2.54 * i, 8.0))
+    for k in range(7):                       # 14..8 = 5V, GND, 3V3, D10, D9, D8, D7 (USB 側から)
+        pads.append((str(14 - k), -7.62 + 2.54 * k, -8.0))
+    pad_txt = "\n".join(
+        f'  (pad "{n}" smd rect (at {x:.2f} {y:.2f}) (size 1.3 2.2) (layers "F.Cu" "F.Paste" "F.Mask"))'
+        for n, x, y in pads)
+    return f'''(footprint "XIAO_ESP32C3_SMD" (version 20221018) (generator pebble_gen)
+  (layer "F.Cu")
+  (descr "Seeed XIAO ESP32C3 surface-mounted by its castellated pads, USB-C toward -X. PLACEHOLDER: verify against Seeed official footprint. Keep copper away from the XIAO's bottom-side BAT/test pads")
+  (attr smd)
+  (fp_text reference "REF**" (at 0 -10.6) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_text value "XIAO_ESP32C3_SMD" (at 0 10.6) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_text user "USB-C" (at -8.5 0 90) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_rect (start -10.5 -8.9) (end 10.5 8.9) (stroke (width 0.12) (type default)) (fill none) (layer "F.SilkS"))
+  (fp_rect (start -10.5 -8.9) (end 10.5 8.9) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))
+  (fp_rect (start -11.3 -4.5) (end -3.0 4.5) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))
+  (fp_rect (start -11.6 -9.4) (end 11.0 9.4) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))
+{pad_txt}
+)
+'''
+
+
 # ------------------------------------------------------------------
 # Schematic builder
 # ------------------------------------------------------------------
@@ -270,7 +297,7 @@ def build():
     s.lib("pebble:XIAO_ESP32C3", custom_text)
 
     # ---- U1 XIAO
-    s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_THT", ref_at=(0, -11.43), val_at=(0, 11.43))
+    s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_SMD", ref_at=(0, -11.43), val_at=(0, 11.43))
     u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "UWB_CS", "5": "SDA", "6": "SCL", "7": "NC",
           "8": "UWB_IRQ", "9": "UWB_SCK", "10": "UWB_MISO", "11": "UWB_MOSI", "12": "+3V3", "13": "GND", "14": "NC"}
     for n, net in u1.items():
@@ -431,6 +458,7 @@ def write_project():
     fpdir = HERE / f"{PROJECT}.pretty"
     fpdir.mkdir(exist_ok=True)
     (fpdir / "XIAO_ESP32C3_THT.kicad_mod").write_text(xiao_footprint_text())
+    (fpdir / "XIAO_ESP32C3_SMD.kicad_mod").write_text(xiao_smd_footprint_text())
     (HERE / "sym-lib-table").write_text(
         '(sym_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/pebble.kicad_sym")(options "")(descr "Heartbeat pebble custom symbols"))\n)\n')
     (HERE / "fp-lib-table").write_text(

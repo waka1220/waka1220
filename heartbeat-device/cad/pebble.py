@@ -72,7 +72,7 @@ UWB_ANT = 10.0                             # アンテナ部の長さ（この�
 UWB_X0 = 7.5                               # モジュールの -x 端。アンテナを +x（画面側の先端）へ向ける
 UWB_STACK = 6.8                            # 中板上面 → 子基板下面（低背ソケット + ヘッダ。実物に合わせて調整）
 UWB_PCB_T = 1.0                            # 子基板の厚み
-UWB_BOARD = (3.0, UWB_X0 + UWB_MOD["l"] - UWB_ANT, 13.0)   # 子基板 (x 開始, x 終わり, 半幅)。アンテナは基板の外に張り出す
+UWB_BOARD = (3.0, UWB_X0 + UWB_MOD["l"] - UWB_ANT, 14.0)   # 子基板 (x 開始, x 終わり, 半幅)。アンテナは基板の外に張り出す
 SOCK_Y, SOCK_X0, SOCK_H = 11.5, 5.0, 5.0   # 1x4 ソケット 2 列（y = ±SOCK_Y）, 1 ピン目の x, 本体高さ
 UWB_POSTS = [(17.5, 11.5), (17.5, -11.5)]  # 子基板を M2 ねじで留める支柱（振動対策）
 
@@ -186,7 +186,7 @@ ring = (cq.Workplane("XY").workplane(offset=WALL - 0.5).center(LRA_X, 0)
 bottom = bottom.cut(pocket_cut).union(ring)
 
 # --- 下シェル: 中板を受けるポスト
-post_pts = [(-10, 13.5), (-10, -13.5), (8, 13.5), (8, -13.5)]
+post_pts = [(-10, 13.5), (-10, -13.5), (8, 16.5), (8, -16.5)]   # メイン基板の M2 穴と同じ位置
 for px, py in post_pts:
     bottom = bottom.union(cq.Workplane("XY").workplane(offset=WALL - 0.5)
                           .center(px, py).circle(2.0).extrude(TRAY_Z - WALL + 0.5))

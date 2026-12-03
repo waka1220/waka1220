@@ -1,1 +1,3 @@
 __pycache__/
+*.kicad_prl
+heartbeat-device/kicad/out/*.net

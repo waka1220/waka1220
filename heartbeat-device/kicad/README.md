@@ -11,6 +11,9 @@
 | `pebble_schematic.pdf` / `.svg` | 回路図の書き出し |
 | `uwb/` | UWB 子基板（2 段目）の KiCad プロジェクト `uwb.kicad_pro` と PDF / SVG |
 | `gen_kicad.py` | 上のファイルを生成するスクリプト（`python gen_kicad.py`） |
+| `pebble.kicad_pcb` / `uwb/uwb.kicad_pcb` | 基板レイアウト（部品の配置・外形・穴まで。**配線はまだ**） |
+| `gen_pcb.py` | 基板レイアウトを生成するスクリプト（`python gen_pcb.py`、先に `gen_kicad.py`） |
+| `out/pcb_geometry.json` | 基板の外形・パッド・部品位置。`../cad/pcb3d.py` が読んで 3D にする |
 
 > `gen_kicad.py` を再実行すると回路図は上書きされる。KiCad 上で手で編集し始めたら、スクリプトは使わない。
 
@@ -71,3 +74,18 @@
 - シンボルは KiCad 公式の `RF_Module:DWM3000`（中身は DWM1000 と同じピン配置）、フットプリントは `RF_Module:DWM1000`。
   KiCad のライブラリでは DWM3000 は DWM1000 とピン互換として扱われているが、**発注前に Qorvo の DWM3000 データシートでピン表を確認する**。
 - フットプリントには、アンテナ側に「銅箔禁止」のキープアウトが入っている。子基板はアンテナ部分の手前で終わる形にする。
+
+## 基板レイアウト（配置まで）
+
+```
+python gen_kicad.py      # 回路図
+python gen_pcb.py        # 基板（配置・外形・穴）→ out/pcb_geometry.json
+cd ../cad && python pcb3d.py   # 基板の 3D（out/pcb_assembly.glb / .step）と、ケースとの干渉チェック
+```
+
+- **メイン基板**: 中板と同じ楕円（64×50 mm、USB-C 側を平らにカット）、板厚 1.0 mm。下シェルのボス 4 本に M2 で留める
+  （(-10, ±13.5) と (8, ±16.5)）。電池の線を通す穴と、LRA の線を下へ通す穴がある。
+- **UWB 子基板**: 17.5×28 mm。J7/J8 に P1/P2 を挿し、(17.5, ±11.5) の M2 スペーサー 2 本で留める。DWM3000 のアンテナ部は基板から張り出す。
+- 座標はケースの CAD と同じ（KiCad 上では (100 + x, 100 − y) mm）。部品を KiCad で動かしたら、`gen_pcb.py` の数値も同じに直すか、スクリプトを使うのをやめる。
+- 配線はまだ。KiCad で開くとラッツネスト（つながるべきピン同士の線）が出る。
+- J5（DRV2605L のピン）は電池の真上で、すき間は 0.5 mm。ピンは裏で短く切りそろえ、電池の上面にカプトンテープを貼る。
