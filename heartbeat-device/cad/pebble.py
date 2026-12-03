@@ -14,24 +14,36 @@ import cadquery as cq
 # ============================================================
 # PARAMETERS
 # ============================================================
-L, W, H = 64.0, 48.0, 28.0   # 外形: 長さ, 幅, 高さ
+L, W, H = 72.0, 56.0, 28.5   # 外形: 長さ, 幅, 高さ（上面に画面とセンサーを並べるため v0 より一回り大きい）
 WALL = 2.0                   # 肉厚
 SPLIT_Z = 13.0               # 上下シェルの分割高さ
 LIP_H, LIP_T, LIP_GAP = 2.5, 1.2, 0.2   # はめ合いリップ: 高さ, 厚み, クリアランス
 
-# 外形プロファイル (z, 断面倍率)  … 下が平たく上が丸い石の形
-PROFILE = [(0.0, 0.70), (2.0, 0.86), (5.0, 0.95), (9.0, 0.995), (13.0, 1.0),
-           (18.0, 0.965), (23.0, 0.85), (26.0, 0.66), (28.0, 0.40)]
-INNER_TOP_Z = 23.5           # 内側天井の高さ（親指くぼみ部の肉厚を確保）
+# 外形プロファイル (z, 断面倍率)  … 下が平たく、上面は画面を置ける平らな台地になった石
+PROFILE = [(0.0, 0.70), (2.0, 0.86), (5.0, 0.95), (9.0, 0.995), (14.0, 1.0),
+           (19.0, 0.98), (23.0, 0.93), (26.0, 0.87), (28.5, 0.80)]
+INNER_TOP_Z = 24.5           # 内側天井の高さ（親指くぼみ部の肉厚を確保）
+TOP_FILLET = 2.0             # 上面のふちの丸み
 
-# 親指くぼみ & PPG 窓
+# 上面のレイアウト（A 案）: USB 側（手前）に親指くぼみ + 心拍センサー、奥に画面
+SENS_X = -15.6               # 親指くぼみ・PPG 窓・センサーの中心
 DIMPLE_R, DIMPLE_DEPTH = 30.0, 2.5
 WIN_X, WIN_Y = 7.0, 4.5      # MAX3010x の LED/PD が覗く窓
+
+# 0.96" I2C OLED (SSD1306, 128x64) モジュール。寸法は一般的な 4 ピン品。実物を測って更新
+DISP_X = 8.0                 # モジュール中心
+DISP_PCB = (27.8, 27.3, 1.2) # 基板 (x, y, 厚み)。ピン側を手前（-x）に向ける
+DISP_GLASS = (19.3, 26.7, 1.5)        # ガラス (x, y, 厚み)
+DISP_GLASS_OFS = 2.5                  # ガラス中心の基板中心からのずれ（奥 +x 方向）
+DISP_ACTIVE = (10.9, 21.7)            # 表示エリア (x, y)
+DISP_ACTIVE_OFS = 1.5                 # 表示エリア中心のガラス中心からのずれ（+x）
+DISP_BACK = 1.2                       # 基板裏の部品の高さ
+DISP_SKIN = 1.0                       # ガラスの上に残す天板の厚み
 
 # 部品（実物を測ったら更新する）
 XIAO = dict(l=21.0, w=17.8, h=4.5)        # XIAO ESP32C3 + 部品高さ（U.FL 外付けアンテナ）
 # USB-C を外から直接挿せるように、石の端を平らにしてポートを面一で出す
-X_FLAT = 29.5                              # 端を x = -X_FLAT で平らにカット（全長 64 → 61.5）
+X_FLAT = L / 2 - 2.5                       # 端を x = -X_FLAT で平らにカット（全長 -2.5 mm）
 END_WALL = 1.6                             # 平らな端面の肉厚
 USB_OVERHANG = 0.8                         # XIAO の USB-C が基板端から出ている量（実測して更新）
 USB_HOLE = (9.8, 4.0)                      # レセプタクルが通る穴 (幅, 高さ)
@@ -50,7 +62,7 @@ BATT_POS = (-21.0, 2.5)
 LRA_D, LRA_H = 10.0, 4.0                   # Vybronics VG1040003D
 LRA_X = 16.5
 LRA_FLOOR = 1.2                            # LRA 直下の床を薄くして振動を伝える
-SENSOR = dict(l=21.0, w=16.0, h=3.2)       # 黒い MAX30102 モジュール（ピンヘッダなし・部品面を上に）
+SENSOR = dict(l=16.0, w=21.0, h=3.2)       # 黒い MAX30102 モジュール（ピンヘッダなし・部品面を上に、21 mm 辺を横向き）
                                            # 基板 1.6 + 部品 1.6。実測したら更新
 TRAY_Z, TRAY_T = 7.0, 1.0                  # 中板（XIAO と DRV を載せる）
 
@@ -91,6 +103,10 @@ def inner_ab(z, extra=0.0):
 # body
 # ============================================================
 outer = loft([(z, L / 2 * s, W / 2 * s) for z, s in PROFILE])
+try:
+    outer = outer.faces(">Z").edges().fillet(TOP_FILLET)
+except Exception as e:  # noqa: BLE001
+    print("top fillet skipped:", e)
 
 inner_z = [WALL, 5.0, 9.0, 13.0, 18.0, 21.0, INNER_TOP_Z]
 inner = loft([(z, *inner_ab(z)) for z in inner_z])
@@ -106,12 +122,24 @@ xiao_pocket = box(-X_FLAT + END_WALL, XIAO_POS[0] + 8.0, -XIAO["w"] / 2 - 0.3, X
 shell = shell.cut(xiao_pocket)
 
 # 親指くぼみ（球で削る）
-dimple = cq.Workplane("XY").sphere(DIMPLE_R).translate((0, 0, H - DIMPLE_DEPTH + DIMPLE_R))
+dimple = cq.Workplane("XY").sphere(DIMPLE_R).translate((SENS_X, 0, H - DIMPLE_DEPTH + DIMPLE_R))
 shell = shell.cut(dimple)
 
 # PPG 窓
-shell = shell.cut(box(-WIN_X / 2, WIN_X / 2, -WIN_Y / 2, WIN_Y / 2, INNER_TOP_Z - 1, H + 1)
+shell = shell.cut(box(SENS_X - WIN_Y / 2, SENS_X + WIN_Y / 2, -WIN_X / 2, WIN_X / 2, INNER_TOP_Z - 1, H + 1)
                   .edges("|Z").fillet(1.0))
+
+# 画面: 内側からモジュールの逃げを掘り、天板を DISP_SKIN だけ残して表示エリアの窓を開ける
+g_top = H - DISP_SKIN                        # ガラス上面
+g_cx = DISP_X + DISP_GLASS_OFS
+a_cx = g_cx + DISP_ACTIVE_OFS
+disp_pocket = (box(DISP_X - DISP_PCB[0] / 2 - 0.3, DISP_X + DISP_PCB[0] / 2 + 0.3, -DISP_PCB[1] / 2 - 0.3, DISP_PCB[1] / 2 + 0.3,
+                   INNER_TOP_Z - 6, g_top - DISP_GLASS[2])
+               .union(box(g_cx - DISP_GLASS[0] / 2 - 0.2, g_cx + DISP_GLASS[0] / 2 + 0.2, -DISP_GLASS[1] / 2 - 0.2, DISP_GLASS[1] / 2 + 0.2,
+                          g_top - DISP_GLASS[2] - 0.1, g_top)))
+disp_win = (box(a_cx - DISP_ACTIVE[0] / 2 - 0.6, a_cx + DISP_ACTIVE[0] / 2 + 0.6, -DISP_ACTIVE[1] / 2 - 0.6, DISP_ACTIVE[1] / 2 + 0.6,
+                g_top - 0.5, H + 1).edges("|Z").fillet(1.0))
+shell = shell.cut(disp_pocket).cut(disp_win)
 
 # USB-C 開口（平らな端面に、レセプタクル用の穴 + プラグ根元用の座ぐり）
 usb_zc = XIAO_POS[1] + 1.0 + 1.6        # PCB 下面 + 板厚 + コネクタ中心
@@ -154,7 +182,7 @@ for px, py in post_pts:
                           .center(px, py).circle(2.0).extrude(TRAY_Z - WALL + 0.5))
 
 # --- 上シェル: センサーモジュール保持枠
-fr = (cq.Workplane("XY").workplane(offset=INNER_TOP_Z - 4.0)
+fr = (cq.Workplane("XY").workplane(offset=INNER_TOP_Z - 4.0).center(SENS_X, 0)
       .rect(SENSOR["l"] + 2.4, SENSOR["w"] + 2.4).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(4.5))
 top = top.union(fr)
 
@@ -194,7 +222,11 @@ parts = {
                    SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
                .union(box(-X_FLAT + END_WALL - SW_ACT[1], -X_FLAT + END_WALL + 0.01, -SW_ACT[0] / 2 - SW_TRAVEL / 2,
                           SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_ZC - 0.5, SW_ZC + 0.5)),
-    "sensor":  box(-SENSOR["l"] / 2, SENSOR["l"] / 2, -SENSOR["w"] / 2, SENSOR["w"] / 2,
+    "display": box(DISP_X - DISP_PCB[0] / 2, DISP_X + DISP_PCB[0] / 2, -DISP_PCB[1] / 2, DISP_PCB[1] / 2,
+                   g_top - DISP_GLASS[2] - DISP_PCB[2] - DISP_BACK, g_top - DISP_GLASS[2])
+               .union(box(g_cx - DISP_GLASS[0] / 2, g_cx + DISP_GLASS[0] / 2, -DISP_GLASS[1] / 2, DISP_GLASS[1] / 2,
+                          g_top - DISP_GLASS[2], g_top - 0.01)),
+    "sensor":  box(SENS_X - SENSOR["l"] / 2, SENS_X + SENSOR["l"] / 2, -SENSOR["w"] / 2, SENSOR["w"] / 2,
                    INNER_TOP_Z - SENSOR["h"], INNER_TOP_Z),
 }
 
@@ -226,7 +258,7 @@ if __name__ == "__main__":
     check_interference()
     colors = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "tray": (0.75, 0.75, 0.72),
               "xiao": (0.15, 0.45, 0.30), "drv2605": (0.20, 0.30, 0.65), "battery": (0.80, 0.80, 0.82),
-              "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55), "switch": (0.20, 0.20, 0.22)}
+              "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55), "switch": (0.20, 0.20, 0.22), "display": (0.10, 0.12, 0.16)}
     asm = cq.Assembly()
     for name, obj in {**printed, **parts}.items():
         asm.add(obj, name=name, color=cq.Color(*colors[name]))

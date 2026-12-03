@@ -66,6 +66,17 @@ with schemdraw.Drawing(show=False) as d:
     d += (g := elm.Line().at(j1.GND).left(0.9))
     d += elm.Ground().at(g.end)
 
+    # ---------------- J6 OLED ----------------
+    j6 = elm.Ic(pins=[pin("SDA", "left"), pin("SCL", "left"), pin("VCC", "left"), pin("GND", "left")],
+                edgepadW=0.6, edgepadH=0.5, pinspacing=0.9, w=3.0,
+                label="J6  OLED 0.96in\nSSD1306 I2C 0x3C", lblloc="bottom", lblofst=0.3).at((21, 0.4)).right()
+    d += j6
+    d += (g := elm.Line().at(j6.GND).left(0.9))
+    d += elm.Ground().at(g.end)
+    d += tag(j6.VCC, "3V3", "left")
+    d += tag(j6.SCL, "SCL", "left")
+    d += tag(j6.SDA, "SDA", "left")
+
     # ---------------- J5 Adafruit DRV2605L module + M1 LRA ----------------
     u2 = elm.Ic(pins=[
         pin("IN", "left"), pin("SDA", "left"), pin("SCL", "left"), pin("GND", "left"), pin("VIN", "left"),

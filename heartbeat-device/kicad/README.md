@@ -17,10 +17,10 @@
 
 | ネット | つながる部品 |
 |---|---|
-| +3V3 | U1.12(3V3), J5.1(VIN), J1.1(VIN), R1–R3 |
-| GND | U1.13, J5.2, J1.7, J3.2, J4.2, R5, C4 |
-| SDA | U1.5(D4), J5.4, J1.3, R1 |
-| SCL | U1.6(D5), J5.3, J1.2, R2 |
+| +3V3 | U1.12(3V3), J5.1(VIN), J1.1(VIN), J6.2(VCC), R1–R3 |
+| GND | U1.13, J5.2, J1.7, J6.1, J3.2, J4.2, R5, C4 |
+| SDA | U1.5(D4), J5.4, J1.3, J6.4, R1 |
+| SCL | U1.6(D5), J5.3, J1.2, J6.3, R2 |
 | PPG_INT | U1.3(D2), J1.4(INT), R3 |
 | VBAT_SENSE | U1.2(D1/A1), R4, R5, C4 |
 | VBAT_RAW | J3.1(電池+), SW1.2(コモン) |
@@ -36,6 +36,7 @@
 | J5 | `PinHeader_1x05_P2.54mm`（Adafruit DRV2605L モジュールへ線を出すパッド。LRA はモジュールのモーター端子へ直接）|
 | R1–R5 / C4 | 0603 (1608 Metric) |
 | J1 | `PinHeader_1x07_P2.54mm`（MAX30102 モジュールへ線を出すパッド）|
+| J6 | `PinHeader_1x04_P2.54mm`（0.96" OLED へ線を出すパッド。GND VCC SCL SDA）|
 | J4 | `PinHeader_1x02_P1.27mm`（XIAO 電池パッドへ線を出すパッド）|
 | J3 | `JST_PH_B2B-PH-K`（LiPo のコネクタに合わせて変更）|
 | SW1 | `PinHeader_1x03_P1.27mm`（線を出すパッド。スイッチ本体 C&K PCM12 は上シェルの USB-C の上に固定）|
@@ -46,3 +47,4 @@
 2. **J3 のコネクタ**は手元の LiPo のコネクタ（JST PH 2.0 / 1.25 mm など）に合わせる。
 3. **J5 のピン順**（VIN GND SCL SDA IN）は Adafruit 基板のシルクで確認する。
 4. **MAX30102 モジュールのプルアップ 3 個（472）を外す**。R1–R3 が 3.3 V へのプルアップを担当する。
+5. **J6 のピン順**（GND VCC SCL SDA）は OLED 基板のシルクで確認する（VCC と GND が逆の基板がある）。

@@ -242,7 +242,7 @@ class Sch:
     (title "{title}")
     (date "2026-12-03")
     (rev "v0")
-    (comment 1 "XIAO ESP32C3 + MAX30102 module + Adafruit DRV2605L module + LRA VG1040003D")
+    (comment 1 "XIAO ESP32C3 + MAX30102 module + Adafruit DRV2605L + OLED + LRA")
   )
   (lib_symbols
 {libs}
@@ -289,6 +289,14 @@ def build():
     for n, net in j5.items():
         s.connect("J5", n, net, stub=10.16 if n == "1" else 5.08)
     s.text("J5: Adafruit DRV2605L Haptic Motor Controller (#2305)\npins VIN GND SCL SDA IN (check silkscreen order)\nIN unused. EN is tied high on the module:\nuse I2C standby (MODE reg) to save power\nLRA VG1040003D wires go straight to the module's\nmotor + / - terminals (not via this board)", 139.7, 142.24)
+
+    # ---- J6 0.96" I2C OLED (SSD1306, 0x3C)
+    s.place("Connector_Generic:Conn_01x04", "J6", "OLED_0.96_I2C", 205.74, 55.88,
+            fp="Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical")
+    j6 = {"1": "GND", "2": "+3V3", "3": "SCL", "4": "SDA"}
+    for n, net in j6.items():
+        s.connect("J6", n, net, stub=10.16 if n == "2" else 5.08)
+    s.text("J6: 0.96in OLED SSD1306 128x64, I2C 0x3C\npins GND VCC SCL SDA (some boards: VCC GND ...\ncheck silkscreen!)", 190.5, 68.58)
 
     # ---- I2C / INT pull-ups
     for i, (ref, net) in enumerate([("R1", "SDA"), ("R2", "SCL"), ("R3", "PPG_INT")]):
