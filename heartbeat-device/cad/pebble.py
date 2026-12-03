@@ -1,0 +1,197 @@
+"""
+心拍共有デバイス「握る石（ペブル）」型 v0 — CadQuery パラメトリックモデル
+
+使い方:
+    pip install cadquery
+    python pebble.py            # out/ に STEP / STL / GLB を書き出す
+
+寸法は下の PARAMETERS を書き換えるだけで調整できる（単位は mm）。
+座標: X = 長手方向, Y = 幅方向, Z = 上（親指側）。Z=0 が底面（手のひら側）。
+"""
+from pathlib import Path
+import cadquery as cq
+
+# ============================================================
+# PARAMETERS
+# ============================================================
+L, W, H = 64.0, 48.0, 28.0   # 外形: 長さ, 幅, 高さ
+WALL = 2.0                   # 肉厚
+SPLIT_Z = 13.0               # 上下シェルの分割高さ
+LIP_H, LIP_T, LIP_GAP = 2.5, 1.2, 0.2   # はめ合いリップ: 高さ, 厚み, クリアランス
+
+# 外形プロファイル (z, 断面倍率)  … 下が平たく上が丸い石の形
+PROFILE = [(0.0, 0.70), (2.0, 0.86), (5.0, 0.95), (9.0, 0.995), (13.0, 1.0),
+           (18.0, 0.965), (23.0, 0.85), (26.0, 0.66), (28.0, 0.40)]
+INNER_TOP_Z = 23.5           # 内側天井の高さ（親指くぼみ部の肉厚を確保）
+
+# 親指くぼみ & PPG 窓
+DIMPLE_R, DIMPLE_DEPTH = 30.0, 2.5
+WIN_X, WIN_Y = 7.0, 4.5      # MAX3010x の LED/PD が覗く窓
+
+# 部品（実物を測ったら更新する）
+XIAO = dict(l=21.0, w=17.8, h=4.5)        # XIAO ESP32C3/C6 + 部品高さ
+XIAO_POS = (-25.0, 8.0)                    # (x 開始, z 下面)
+USB_W, USB_H = 13.0, 8.0                   # USB-C プラグ用の開口
+DRV = dict(l=18.0, w=20.0, h=3.0)          # DRV2605L ブレークアウト(仮)
+DRV_POS = (-2.0, 8.0)
+BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
+BATT_POS = (-21.0, 2.5)
+LRA_D, LRA_H = 10.0, 4.0                   # Vybronics VG1040003D
+LRA_X = 16.5
+LRA_FLOOR = 1.2                            # LRA 直下の床を薄くして振動を伝える
+SENSOR = dict(l=15.0, w=15.0, h=3.0)       # MAX3010x モジュール(仮)
+TRAY_Z, TRAY_T = 7.0, 1.0                  # 中板（XIAO と DRV を載せる）
+
+OUT = Path(__file__).parent / "out"
+
+# ============================================================
+# helpers
+# ============================================================
+def scale_at(z):
+    """PROFILE を線形補間して z における断面倍率を返す"""
+    for (z0, s0), (z1, s1) in zip(PROFILE, PROFILE[1:]):
+        if z0 <= z <= z1:
+            return s0 + (s1 - s0) * (z - z0) / (z1 - z0)
+    raise ValueError(z)
+
+
+def loft(sections):
+    """[(z, a, b), ...] の楕円断面を滑らかにロフトしたソリッド"""
+    wp = None
+    for i, (z, a, b) in enumerate(sections):
+        if wp is None:
+            wp = cq.Workplane("XY").workplane(offset=z).ellipse(a, b)
+        else:
+            wp = wp.workplane(offset=z - sections[i - 1][0]).ellipse(a, b)
+    return wp.loft(ruled=False, combine=True)
+
+
+def box(x0, x1, y0, y1, z0, z1):
+    return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0, centered=False).translate((x0, y0, z0))
+
+
+def inner_ab(z, extra=0.0):
+    s = scale_at(z)
+    return L / 2 * s - WALL - extra, W / 2 * s - WALL - extra
+
+
+# ============================================================
+# body
+# ============================================================
+outer = loft([(z, L / 2 * s, W / 2 * s) for z, s in PROFILE])
+
+inner_z = [WALL, 5.0, 9.0, 13.0, 18.0, 21.0, INNER_TOP_Z]
+inner = loft([(z, *inner_ab(z)) for z in inner_z])
+
+shell = outer.cut(inner)
+
+# 親指くぼみ（球で削る）
+dimple = cq.Workplane("XY").sphere(DIMPLE_R).translate((0, 0, H - DIMPLE_DEPTH + DIMPLE_R))
+shell = shell.cut(dimple)
+
+# PPG 窓
+shell = shell.cut(box(-WIN_X / 2, WIN_X / 2, -WIN_Y / 2, WIN_Y / 2, INNER_TOP_Z - 1, H + 1)
+                  .edges("|Z").fillet(1.0))
+
+# USB-C 開口（XIAO の端）
+usb_zc = XIAO_POS[1] + 1.0 + 1.6        # PCB 下面 + 板厚 + コネクタ中心
+usb = (cq.Workplane("YZ").workplane(offset=-L / 2 - 2)
+       .center(0, usb_zc).rect(USB_W, USB_H).extrude(L / 2 + 2 + XIAO_POS[0])
+       .edges("|X").fillet(2.5))
+shell = shell.cut(usb)
+
+# 分割
+big = 200
+bottom = shell.intersect(box(-big, big, -big, big, -1, SPLIT_Z))
+top = shell.cut(box(-big, big, -big, big, -1, SPLIT_Z))
+
+# --- 下シェル: はめ合いリップ
+a0, b0 = inner_ab(SPLIT_Z + LIP_H, LIP_GAP)
+lip = (cq.Workplane("XY").workplane(offset=SPLIT_Z - 0.5)
+       .ellipse(a0, b0).ellipse(a0 - LIP_T, b0 - LIP_T).extrude(LIP_H + 0.5))
+lip = lip.cut(usb.translate((0, 0, 0)))
+bottom = bottom.union(lip)
+
+# --- 下シェル: LRA ポケット（床を薄く + 位置決めリング）
+pocket_cut = (cq.Workplane("XY").workplane(offset=LRA_FLOOR)
+              .center(LRA_X, 0).circle(LRA_D / 2 + 0.2).extrude(WALL))
+ring = (cq.Workplane("XY").workplane(offset=WALL - 0.5).center(LRA_X, 0)
+        .circle(LRA_D / 2 + 1.4).circle(LRA_D / 2 + 0.2).extrude(2.5))
+bottom = bottom.cut(pocket_cut).union(ring)
+
+# --- 下シェル: 中板を受けるポスト
+post_pts = [(-10, 13.5), (-10, -13.5), (8, 13.5), (8, -13.5)]
+for px, py in post_pts:
+    bottom = bottom.union(cq.Workplane("XY").workplane(offset=WALL - 0.5)
+                          .center(px, py).circle(2.0).extrude(TRAY_Z - WALL + 0.5))
+
+# --- 上シェル: センサーモジュール保持枠
+fr_o = SENSOR["l"] + 2.4
+fr = (cq.Workplane("XY").workplane(offset=INNER_TOP_Z - 4.0)
+      .rect(fr_o, fr_o).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(4.5))
+top = top.union(fr)
+
+# ============================================================
+# 中板（別パーツ）
+# ============================================================
+ta, tb = inner_ab(TRAY_Z, 0.4)
+tray = (cq.Workplane("XY").workplane(offset=TRAY_Z).ellipse(ta, tb).extrude(TRAY_T))
+tray = tray.cut(usb)
+# 配線用スロット
+tray = tray.cut(box(-6, -3, -6, 6, TRAY_Z - 1, TRAY_Z + 3))
+tray = tray.cut(box(11, 15, -7, 7, TRAY_Z - 1, TRAY_Z + 3))
+
+# ============================================================
+# 部品のダミー（干渉チェック・見た目用）
+# ============================================================
+xz = XIAO_POS[1]
+parts = {
+    "xiao":    box(XIAO_POS[0], XIAO_POS[0] + XIAO["l"], -XIAO["w"] / 2, XIAO["w"] / 2, xz, xz + XIAO["h"]),
+    "drv2605": box(DRV_POS[0], DRV_POS[0] + DRV["l"], -DRV["w"] / 2, DRV["w"] / 2, DRV_POS[1], DRV_POS[1] + DRV["h"]),
+    "battery": box(BATT_POS[0], BATT_POS[0] + BATT["l"], -BATT["w"] / 2, BATT["w"] / 2, BATT_POS[1], BATT_POS[1] + BATT["h"]),
+    "lra":     cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(LRA_X, 0).circle(LRA_D / 2).extrude(LRA_H),
+    "sensor":  box(-SENSOR["l"] / 2, SENSOR["l"] / 2, -SENSOR["w"] / 2, SENSOR["w"] / 2,
+                   INNER_TOP_Z - SENSOR["h"], INNER_TOP_Z),
+}
+
+printed = {"shell_top": top, "shell_bottom": bottom, "tray": tray}
+
+
+def check_interference():
+    print("== 干渉チェック (mm^3, 0 なら OK) ==")
+    ok = True
+    for pn, p in parts.items():
+        for sn, s in printed.items():
+            v = p.intersect(s).val().Volume() if p.intersect(s).solids().size() else 0.0
+            if v > 0.01:
+                ok = False
+                print(f"  NG  {pn:8s} x {sn:12s}: {v:.2f}")
+    for i, (an, a) in enumerate(parts.items()):
+        for bn, b in list(parts.items())[i + 1:]:
+            r = a.intersect(b)
+            v = r.val().Volume() if r.solids().size() else 0.0
+            if v > 0.01:
+                ok = False
+                print(f"  NG  {an:8s} x {bn:12s}: {v:.2f}")
+    print("  all clear" if ok else "  ↑ 要修正")
+    return ok
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    check_interference()
+    colors = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "tray": (0.75, 0.75, 0.72),
+              "xiao": (0.15, 0.45, 0.30), "drv2605": (0.20, 0.30, 0.65), "battery": (0.80, 0.80, 0.82),
+              "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55)}
+    asm = cq.Assembly()
+    for name, obj in {**printed, **parts}.items():
+        asm.add(obj, name=name, color=cq.Color(*colors[name]))
+    for name, obj in printed.items():
+        cq.exporters.export(obj, str(OUT / f"{name}.stl"), tolerance=0.05, angularTolerance=0.15)
+        cq.exporters.export(obj, str(OUT / f"{name}.step"))
+    asm.save(str(OUT / "assembly.step"))
+    asm.save(str(OUT / "assembly.glb"))
+    for name, obj in printed.items():
+        bb = obj.val().BoundingBox()
+        print(f"{name:12s} {bb.xlen:5.1f} x {bb.ylen:5.1f} x {bb.zlen:5.1f} mm  vol {obj.val().Volume()/1000:.1f} cm3")
+    print("exported ->", OUT)
