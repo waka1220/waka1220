@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "filename": "uwb.kicad_pro",
+    "version": 1
+  },
+  "sheets": [
+    [
+      "8277cb5f-424a-5216-99c1-7f44f669c166",
+      ""
+    ]
+  ],
+  "boards": [],
+  "libraries": {
+    "pinned_footprint_libs": [],
+    "pinned_symbol_libs": []
+  }
+}

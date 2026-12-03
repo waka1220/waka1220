@@ -66,6 +66,16 @@ SENSOR = dict(l=16.0, w=21.0, h=3.2)       # 黒い MAX30102 モジュール（�
                                            # 基板 1.6 + 部品 1.6。実測したら更新
 TRAY_Z, TRAY_T = 7.0, 1.0                  # 中板（XIAO と DRV を載せる）
 
+# UWB 子基板（2 段目）: DWM3000 を載せた小基板を、中板（将来のメイン基板）のピンソケットに挿す
+UWB_MOD = dict(l=23.0, w=13.0, h=2.9)      # Qorvo DWM3000（DWM1000 とピン互換・同寸）
+UWB_ANT = 10.0                             # アンテナ部の長さ（この下は銅箔・部品禁止）
+UWB_X0 = 7.5                               # モジュールの -x 端。アンテナを +x（画面側の先端）へ向ける
+UWB_STACK = 6.8                            # 中板上面 → 子基板下面（低背ソケット + ヘッダ。実物に合わせて調整）
+UWB_PCB_T = 1.0                            # 子基板の厚み
+UWB_BOARD = (3.0, UWB_X0 + UWB_MOD["l"] - UWB_ANT, 13.0)   # 子基板 (x 開始, x 終わり, 半幅)。アンテナは基板の外に張り出す
+SOCK_Y, SOCK_X0, SOCK_H = 11.5, 5.0, 5.0   # 1x4 ソケット 2 列（y = ±SOCK_Y）, 1 ピン目の x, 本体高さ
+UWB_POSTS = [(17.5, 11.5), (17.5, -11.5)]  # 子基板を M2 ねじで留める支柱（振動対策）
+
 OUT = Path(__file__).parent / "out"
 
 # ============================================================
@@ -207,6 +217,12 @@ tray = tray.union(box(xe + 0.2, xe + 1.8, -6, 6, TRAY_Z + TRAY_T - 0.1, TRAY_Z +
 # 配線用スロット
 tray = tray.cut(box(-6, -3, -6, 6, TRAY_Z - 1, TRAY_Z + 3))
 tray = tray.cut(box(11, 15, -7, 7, TRAY_Z - 1, TRAY_Z + 3))
+# UWB 子基板の支柱（M2 タッピング用の下穴つき）
+tray_top = TRAY_Z + TRAY_T
+uwb_z0 = tray_top + UWB_STACK              # 子基板下面
+for px, py in UWB_POSTS:
+    tray = tray.union(cq.Workplane("XY").workplane(offset=tray_top - 0.1).center(px, py)
+                      .circle(2.25).circle(0.8).extrude(UWB_STACK + 0.1))
 
 # ============================================================
 # 部品のダミー（干渉チェック・見た目用）
@@ -226,6 +242,16 @@ parts = {
                    g_top - DISP_GLASS[2] - DISP_PCB[2] - DISP_BACK, g_top - DISP_GLASS[2])
                .union(box(g_cx - DISP_GLASS[0] / 2, g_cx + DISP_GLASS[0] / 2, -DISP_GLASS[1] / 2, DISP_GLASS[1] / 2,
                           g_top - DISP_GLASS[2], g_top - 0.01)),
+    "uwb_sockets": (box(SOCK_X0 - 1.27, SOCK_X0 + 3 * 2.54 + 1.27, SOCK_Y - 1.25, SOCK_Y + 1.25, tray_top, tray_top + SOCK_H)
+                    .union(box(SOCK_X0 - 1.27, SOCK_X0 + 3 * 2.54 + 1.27, -SOCK_Y - 1.25, -SOCK_Y + 1.25, tray_top, tray_top + SOCK_H))),
+    "uwb_board": (box(UWB_BOARD[0], UWB_BOARD[1], -UWB_BOARD[2], UWB_BOARD[2], uwb_z0, uwb_z0 + UWB_PCB_T)
+                  .cut(cq.Workplane("XY").pushPoints(UWB_POSTS).circle(1.1).extrude(50).translate((0, 0, uwb_z0 - 1)))
+                  .union(box(SOCK_X0 - 1.27, SOCK_X0 + 3 * 2.54 + 1.27, SOCK_Y - 1.25, SOCK_Y + 1.25, tray_top + SOCK_H, uwb_z0))
+                  .union(box(SOCK_X0 - 1.27, SOCK_X0 + 3 * 2.54 + 1.27, -SOCK_Y - 1.25, -SOCK_Y + 1.25, tray_top + SOCK_H, uwb_z0))),
+    "uwb":     box(UWB_X0, UWB_X0 + UWB_MOD["l"] - UWB_ANT, -UWB_MOD["w"] / 2, UWB_MOD["w"] / 2,
+                   uwb_z0 + UWB_PCB_T, uwb_z0 + UWB_PCB_T + UWB_MOD["h"]),
+    "uwb_antenna": box(UWB_X0 + UWB_MOD["l"] - UWB_ANT, UWB_X0 + UWB_MOD["l"], -UWB_MOD["w"] / 2, UWB_MOD["w"] / 2,
+                       uwb_z0 + UWB_PCB_T, uwb_z0 + UWB_PCB_T + UWB_MOD["h"]),
     "sensor":  box(SENS_X - SENSOR["l"] / 2, SENS_X + SENSOR["l"] / 2, -SENSOR["w"] / 2, SENSOR["w"] / 2,
                    INNER_TOP_Z - SENSOR["h"], INNER_TOP_Z),
 }
@@ -249,6 +275,13 @@ def check_interference():
             if v > 0.01:
                 ok = False
                 print(f"  NG  {an:8s} x {bn:12s}: {v:.2f}")
+    # クリアランス確認（UWB 子基板まわり）
+    def gap(a, b):
+        return parts[a].val().distance(b.val() if hasattr(b, "val") else b)
+    for a, b in [("uwb_board", "drv2605"), ("uwb", "display"), ("uwb_antenna", "display"), ("uwb_antenna", "lra")]:
+        print(f"  gap {a} - {b}: {gap(a, parts[b]):.2f} mm")
+    for sn in ("shell_top", "shell_bottom"):
+        print(f"  gap uwb_antenna - {sn}: {gap('uwb_antenna', printed[sn]):.2f} mm")
     print("  all clear" if ok else "  ↑ 要修正")
     return ok
 
@@ -258,7 +291,9 @@ if __name__ == "__main__":
     check_interference()
     colors = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "tray": (0.75, 0.75, 0.72),
               "xiao": (0.15, 0.45, 0.30), "drv2605": (0.20, 0.30, 0.65), "battery": (0.80, 0.80, 0.82),
-              "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55), "switch": (0.20, 0.20, 0.22), "display": (0.10, 0.12, 0.16)}
+              "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55), "switch": (0.20, 0.20, 0.22), "display": (0.10, 0.12, 0.16),
+              "uwb_sockets": (0.12, 0.12, 0.12), "uwb_board": (0.10, 0.40, 0.25), "uwb": (0.72, 0.74, 0.78),
+              "uwb_antenna": (0.90, 0.35, 0.30)}
     asm = cq.Assembly()
     for name, obj in {**printed, **parts}.items():
         asm.add(obj, name=name, color=cq.Color(*colors[name]))

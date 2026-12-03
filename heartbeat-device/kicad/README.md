@@ -9,6 +9,7 @@
 | `pebble.pretty/XIAO_ESP32C3_THT.kicad_mod` | XIAO のフットプリント（**仮**） |
 | `sym-lib-table` / `fp-lib-table` | 上の 2 つをプロジェクトライブラリ `pebble` として登録 |
 | `pebble_schematic.pdf` / `.svg` | 回路図の書き出し |
+| `uwb/` | UWB 子基板（2 段目）の KiCad プロジェクト `uwb.kicad_pro` と PDF / SVG |
 | `gen_kicad.py` | 上のファイルを生成するスクリプト（`python gen_kicad.py`） |
 
 > `gen_kicad.py` を再実行すると回路図は上書きされる。KiCad 上で手で編集し始めたら、スクリプトは使わない。
@@ -17,12 +18,17 @@
 
 | ネット | つながる部品 |
 |---|---|
-| +3V3 | U1.12(3V3), J5.1(VIN), J1.1(VIN), J6.2(VCC), R1–R3 |
-| GND | U1.13, J5.2, J1.7, J6.1, J3.2, J4.2, R5, C4 |
+| +3V3 | U1.12(3V3), J5.1(VIN), J1.1(VIN), J6.2(VCC), J7.1, R1–R3 |
+| GND | U1.13, J5.2, J1.7, J6.1, J7.2, J8.4, J3.2, J4.2, R5, C4 |
 | SDA | U1.5(D4), J5.4, J1.3, J6.4, R1 |
 | SCL | U1.6(D5), J5.3, J1.2, J6.3, R2 |
 | PPG_INT | U1.3(D2), J1.4(INT), R3 |
 | VBAT_SENSE | U1.2(D1/A1), R4, R5, C4 |
+| UWB_SCK | U1.9(D8), J7.3 |
+| UWB_MISO | U1.10(D9), J7.4 |
+| UWB_MOSI | U1.11(D10), J8.1 |
+| UWB_CS | U1.4(D3), J8.2 |
+| UWB_IRQ | U1.8(D7), J8.3 |
 | VBAT_RAW | J3.1(電池+), SW1.2(コモン) |
 | VBAT_SW | SW1.1, J4.1(→XIAO BAT+), R4 |
 
@@ -37,6 +43,7 @@
 | R1–R5 / C4 | 0603 (1608 Metric) |
 | J1 | `PinHeader_1x07_P2.54mm`（MAX30102 モジュールへ線を出すパッド）|
 | J6 | `PinHeader_1x04_P2.54mm`（0.96" OLED へ線を出すパッド。GND VCC SCL SDA）|
+| J7, J8 | `PinSocket_1x04_P2.54mm`（UWB 子基板用。実物は低背ソケットを使う。2 列は y 方向に 23 mm 離す）|
 | J4 | `PinHeader_1x02_P1.27mm`（XIAO 電池パッドへ線を出すパッド）|
 | J3 | `JST_PH_B2B-PH-K`（LiPo のコネクタに合わせて変更）|
 | SW1 | `PinHeader_1x03_P1.27mm`（線を出すパッド。スイッチ本体 C&K PCM12 は上シェルの USB-C の上に固定）|
@@ -48,3 +55,19 @@
 3. **J5 のピン順**（VIN GND SCL SDA IN）は Adafruit 基板のシルクで確認する。
 4. **MAX30102 モジュールのプルアップ 3 個（472）を外す**。R1–R3 が 3.3 V へのプルアップを担当する。
 5. **J6 のピン順**（GND VCC SCL SDA）は OLED 基板のシルクで確認する（VCC と GND が逆の基板がある）。
+
+## UWB 子基板（`uwb/`）
+
+| ネット | つながる部品 |
+|---|---|
+| +3V3 | P1.1, U3.5/6/7 (VDDAON, VDD3V3), R6, C5, C6 |
+| GND | P1.2, P2.4, U3.8/16/21/23/24 (VSS), U3.2 (WAKEUP), C5, C6 |
+| UWB_SCK | P1.3, U3.20 |
+| UWB_MISO | P1.4, U3.19 |
+| UWB_MOSI | P2.1, U3.18 |
+| UWB_CS | P2.2, U3.17, R6 |
+| UWB_IRQ | P2.3, U3.22 |
+
+- シンボルは KiCad 公式の `RF_Module:DWM3000`（中身は DWM1000 と同じピン配置）、フットプリントは `RF_Module:DWM1000`。
+  KiCad のライブラリでは DWM3000 は DWM1000 とピン互換として扱われているが、**発注前に Qorvo の DWM3000 データシートでピン表を確認する**。
+- フットプリントには、アンテナ側に「銅箔禁止」のキープアウトが入っている。子基板はアンテナ部分の手前で終わる形にする。

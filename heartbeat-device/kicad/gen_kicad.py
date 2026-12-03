@@ -233,7 +233,10 @@ class Sch:
         s = s.replace('"', "'").replace("\n", "\\n")
         self.items.append(f'  (text "{s}" (at {x:.2f} {y:.2f} 0)\n    (effects (font (size {size} {size})) (justify left bottom)) (uuid {uid()}))')
 
-    def save(self, path, title):
+    def junction(self, x, y):
+        self.items.append(f'  (junction (at {x:.2f} {y:.2f}) (diameter 0) (color 0 0 0 0) (uuid {uid()}))')
+
+    def save(self, path, title, comment="XIAO ESP32C3 + MAX30102 module + Adafruit DRV2605L + OLED + LRA"):
         libs = "\n".join(t for t, _ in self.libs.values())
         out = f'''(kicad_sch (version 20230121) (generator pebble_gen)
   (uuid {ROOT_UUID})
@@ -242,7 +245,7 @@ class Sch:
     (title "{title}")
     (date "2026-12-03")
     (rev "v0")
-    (comment 1 "XIAO ESP32C3 + MAX30102 module + Adafruit DRV2605L + OLED + LRA")
+    (comment 1 "{comment}")
   )
   (lib_symbols
 {libs}
@@ -268,11 +271,11 @@ def build():
 
     # ---- U1 XIAO
     s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_THT", ref_at=(0, -11.43), val_at=(0, 11.43))
-    u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "NC", "5": "SDA", "6": "SCL", "7": "NC",
-          "8": "NC", "9": "NC", "10": "NC", "11": "NC", "12": "+3V3", "13": "GND", "14": "NC"}
+    u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "UWB_CS", "5": "SDA", "6": "SCL", "7": "NC",
+          "8": "UWB_IRQ", "9": "UWB_SCK", "10": "UWB_MISO", "11": "UWB_MOSI", "12": "+3V3", "13": "GND", "14": "NC"}
     for n, net in u1.items():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
-    s.text("U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins: keep free", 48.26, 82.55)
+    s.text("U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to UWB board:\nUWB_CS has a 10k pull-up on the UWB board so D9 stays high at boot", 48.26, 82.55)
 
     # ---- J1 MAX30102 module (black board, 7 pins)
     s.place("Connector_Generic:Conn_01x07", "J1", "MAX30102_module", 142.24, 55.88,
@@ -297,6 +300,15 @@ def build():
     for n, net in j6.items():
         s.connect("J6", n, net, stub=10.16 if n == "2" else 5.08)
     s.text("J6: 0.96in OLED SSD1306 128x64, I2C 0x3C\npins GND VCC SCL SDA (some boards: VCC GND ...\ncheck silkscreen!)", 190.5, 68.58)
+
+    # ---- J7 / J8 sockets for the UWB daughter board (2nd level, DWM3000)
+    for ref, y, pins in [("J7", 101.6, {"1": "+3V3", "2": "GND", "3": "UWB_SCK", "4": "UWB_MISO"}),
+                         ("J8", 127.0, {"1": "UWB_MOSI", "2": "UWB_CS", "3": "UWB_IRQ", "4": "GND"})]:
+        s.place("Connector_Generic:Conn_01x04", ref, "UWB_socket", 215.9, y,
+                fp="Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical")
+        for n, net in pins.items():
+            s.connect(ref, n, net, stub=10.16 if net == "+3V3" else 5.08)
+    s.text("J7/J8: low-profile 1x4 sockets, y = +/-11.5 mm apart\nUWB daughter board (kicad/uwb/) plugs in here.\nOptional: leave empty, everything else works", 226.06, 96.52)
 
     # ---- I2C / INT pull-ups
     for i, (ref, net) in enumerate([("R1", "SDA"), ("R2", "SCL"), ("R3", "PPG_INT")]):
@@ -342,6 +354,76 @@ def build():
     return s, custom_text
 
 
+def build_uwb():
+    s = Sch()
+    t = (KICAD_SYM / "RF_Module.kicad_sym").read_text()
+    blk = extract_block(t, t.index('(symbol "DWM1000"')).replace('"DWM1000', '"DWM3000')
+    s.lib("RF_Module:DWM3000", "(kicad_symbol_lib\n" + blk + "\n)")
+    s.place("RF_Module:DWM3000", "U3", "DWM3000", 101.6, 88.9, fp="RF_Module:DWM1000",
+            ref_at=(-17.78, -30.48), val_at=(10.16, -30.48))
+    # 3.3 V: pins 5, 6, 7 tied together
+    ends = []
+    for n in ("5", "6", "7"):
+        x, y, dx, dy = s.pin_pos("U3", n)
+        s.wire(x, y, x, y - 2.54)
+        ends.append((x, y - 2.54))
+    (x5, yy), (x6, _), (x7, _) = ends
+    s.wire(x7, yy, x6, yy)
+    s.wire(x6, yy, x5, yy)
+    s.wire(x6, yy, x6, yy - 2.54)
+    s.junction(x6, yy)
+    s.power("+3V3", x6, yy - 2.54, 0, -1)
+    s.connect("U3", "8", "GND")        # 16, 21, 23, 24 (VSS) are stacked on the same point
+    sig = {"20": "UWB_SCK", "19": "UWB_MISO", "18": "UWB_MOSI", "17": "UWB_CS", "22": "UWB_IRQ"}
+    for n, net in sig.items():
+        s.connect("U3", n, net, stub=5.08)
+    s.connect("U3", "2", "GND", stub=5.08)     # WAKEUP unused -> GND
+    for n in ("1", "3", "4", "9", "10", "11", "12", "13", "14", "15"):
+        s.connect("U3", n, "NC")
+    s.text("WAKEUP tied low (unused). RSTn left open: use SPI soft reset.\nGPIO0-7, EXTON unused.\nDWM3000 is pin-compatible with DWM1000 (same land pattern).\nVerify against the Qorvo DWM3000 datasheet before ordering.", 63.5, 139.7)
+    s.text("ANTENNA: keep the antenna end (~10 mm) hanging past the board edge.\nNo copper, traces or parts under / around it on any layer.\nPoint it toward the pebble tip (away from display, battery, LRA).", 63.5, 154.94)
+    s.text("Channel: use ch9 (~8 GHz) only in Japan, indoor use only. ch5 is not allowed.", 63.5, 167.64)
+
+    for ref, y, pins in [("P1", 71.12, {"1": "+3V3", "2": "GND", "3": "UWB_SCK", "4": "UWB_MISO"}),
+                         ("P2", 96.52, {"1": "UWB_MOSI", "2": "UWB_CS", "3": "UWB_IRQ", "4": "GND"})]:
+        s.place("Connector_Generic:Conn_01x04", ref, "to_main_J7" if ref == "P1" else "to_main_J8", 165.1, y,
+                fp="Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical")
+        for n, net in pins.items():
+            s.connect(ref, n, net, stub=10.16 if net == "+3V3" else 5.08)
+    s.text("P1/P2: pin headers on the underside,\nplug into main board J7/J8", 154.94, 109.22)
+
+    s.place("Device:R", "R6", "10k", 147.32, 132.08, fp=FP_R)
+    s.connect("R6", "1", "+3V3")
+    s.connect("R6", "2", "UWB_CS")
+    s.place("Device:C", "C5", "10u", 160.02, 132.08, fp="Capacitor_SMD:C_0805_2012Metric")
+    s.connect("C5", "1", "+3V3")
+    s.connect("C5", "2", "GND")
+    s.place("Device:C", "C6", "100n", 172.72, 132.08, fp=FP_C)
+    s.connect("C6", "1", "+3V3")
+    s.connect("C6", "2", "GND")
+    s.text("R6: CS pull-up (keeps XIAO D9/MISO quiet at boot)\nC5/C6: next to DWM3000 VDD3V3", 147.32, 154.94)
+    for x, net in [(195.58, "+3V3"), (205.74, "GND")]:
+        s.pwr_flag(x, 132.08)
+        s.wire(x, 132.08, x, 137.16)
+        s.power(net, x, 137.16, 0, 1)
+    s.text("UWB daughter board (2nd level)  -  DWM3000", 25.4, 25.4, size=2.0)
+    return s
+
+
+def write_uwb():
+    global PROJECT, ROOT_UUID
+    saved = PROJECT, ROOT_UUID
+    PROJECT, ROOT_UUID = "uwb", str(uuid.uuid5(uuid.NAMESPACE_URL, "pebble-uwb-root"))
+    d = HERE / "uwb"
+    d.mkdir(exist_ok=True)
+    sch = build_uwb()
+    sch.save(d / "uwb.kicad_sch", "Heartbeat Pebble - UWB board", "DWM3000 daughter board, plugs into main J7/J8")
+    pro = {"meta": {"filename": "uwb.kicad_pro", "version": 1},
+           "sheets": [[ROOT_UUID, ""]], "boards": [], "libraries": {"pinned_footprint_libs": [], "pinned_symbol_libs": []}}
+    (d / "uwb.kicad_pro").write_text(json.dumps(pro, indent=2))
+    PROJECT, ROOT_UUID = saved
+
+
 def write_project():
     sch, custom_sym = build()
     sch.save(HERE / f"{PROJECT}.kicad_sch", "Heartbeat Pebble")
@@ -356,6 +438,7 @@ def write_project():
     pro = {"meta": {"filename": f"{PROJECT}.kicad_pro", "version": 1},
            "sheets": [[ROOT_UUID, ""]], "boards": [], "libraries": {"pinned_footprint_libs": [], "pinned_symbol_libs": []}}
     (HERE / f"{PROJECT}.kicad_pro").write_text(json.dumps(pro, indent=2))
+    write_uwb()
     print("written", HERE)
 
 

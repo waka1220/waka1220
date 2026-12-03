@@ -31,10 +31,11 @@ with schemdraw.Drawing(show=False) as d:
     u1 = elm.Ic(pins=[
         pin("BAT-", "left", "BATN"), pin("BAT+", "left", "BATP"),
         pin("GND", "left"), pin("5V", "left", "V5"), pin("3V3", "left", "V33"),
+        pin("D7", "right", "D7"), pin("D8 SCK", "right", "D8"), pin("D9 MISO", "right", "D9"), pin("D10 MOSI", "right", "D10"),
         pin("A1", "right", "A1"), pin("D5 SCL", "right", "D5"),
         pin("D4 SDA", "right", "D4"), pin("D3", "right", "D3"),
         pin("D2", "right", "D2"), pin("U.FL", "top", "ANT"),
-    ], edgepadW=1.4, edgepadH=0.6, pinspacing=0.9, w=6.6, label="U1  XIAO ESP32C3", lblloc="bottom", lblofst=0.3).at((0, 0)).right()
+    ], edgepadW=1.4, edgepadH=0.6, pinspacing=0.9, w=8.0, label="U1  XIAO ESP32C3", lblloc="bottom", lblofst=0.3).at((0, 0)).right()
     d += u1
     d += tag(u1.V33, "3V3", "left")
     d += tag(u1.V5, "NC", "left")
@@ -44,7 +45,11 @@ with schemdraw.Drawing(show=False) as d:
     d += (g := elm.Line().at(u1.BATN).left(0.9))
     d += elm.Ground().at(g.end)
     d += tag(u1.D2, "PPG_INT", "right")
-    d += tag(u1.D3, "NC", "right")
+    d += tag(u1.D3, "UWB_CS", "right")
+    d += tag(u1.D7, "UWB_IRQ", "right")
+    d += tag(u1.D8, "UWB_SCK", "right")
+    d += tag(u1.D9, "UWB_MISO", "right")
+    d += tag(u1.D10, "UWB_MOSI", "right")
     d += tag(u1.D4, "SDA", "right")
     d += tag(u1.D5, "SCL", "right")
     d += tag(u1.A1, "VBAT_SENSE", "right")
@@ -100,6 +105,22 @@ with schemdraw.Drawing(show=False) as d:
     d += elm.Line().right(1.4)
     bot = d.here
     d += elm.Motor().endpoints(top, bot).label("M1  LRA\nVG1040003D\n170Hz 2.5Vrms", loc="bottom", ofst=0.3, fontsize=10)
+
+    # ---------------- J7/J8 UWB daughter board (DWM3000) ----------------
+    j7 = elm.Ic(pins=[pin("GND", "left"), pin("IRQ", "left"), pin("CS", "left"), pin("MOSI", "left"),
+                      pin("MISO", "left"), pin("SCK", "left"), pin("3V3", "left", "V33")],
+                edgepadW=0.6, edgepadH=0.5, pinspacing=0.9, w=3.4,
+                label="J7/J8  UWB board (2nd level)\nDWM3000, ch9, plug-in\n(10k CS pull-up + 10u/100n on it)",
+                lblloc="bottom", lblofst=0.3).at((27, -7.5)).right()
+    d += j7
+    d += tag(j7.V33, "3V3", "left", 1.2)
+    d += tag(j7.SCK, "UWB_SCK", "left", 1.2)
+    d += tag(j7.MISO, "UWB_MISO", "left", 1.2)
+    d += tag(j7.MOSI, "UWB_MOSI", "left", 1.2)
+    d += tag(j7.CS, "UWB_CS", "left", 1.2)
+    d += tag(j7.IRQ, "UWB_IRQ", "left", 1.2)
+    d += (g := elm.Line().at(j7.GND).left(0.9))
+    d += elm.Ground().at(g.end)
 
     # ---------------- I2C / INT pull-ups ----------------
     x0, y0 = -1.0, -4.5
