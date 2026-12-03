@@ -242,7 +242,7 @@ class Sch:
     (title "{title}")
     (date "2026-12-03")
     (rev "v0")
-    (comment 1 "XIAO ESP32C3 + MAX30102 module + DRV2605L + LRA VG1040003D")
+    (comment 1 "XIAO ESP32C3 + MAX30102 module + Adafruit DRV2605L module + LRA VG1040003D")
   )
   (lib_symbols
 {libs}
@@ -268,7 +268,7 @@ def build():
 
     # ---- U1 XIAO
     s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_THT", ref_at=(0, -11.43), val_at=(0, 11.43))
-    u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "HAP_EN", "5": "SDA", "6": "SCL", "7": "NC",
+    u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "NC", "5": "SDA", "6": "SCL", "7": "NC",
           "8": "NC", "9": "NC", "10": "NC", "11": "NC", "12": "+3V3", "13": "GND", "14": "NC"}
     for n, net in u1.items():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
@@ -282,30 +282,13 @@ def build():
         s.connect("J1", n, net, stub=10.16 if n == "1" else 5.08)
     s.text("J1 pins: VIN SCL SDA INT IRD RD GND\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 71.12)
 
-    # ---- U2 DRV2605L + LRA
-    s.place("Driver_Haptic:DRV2605LDGS", "U2", "DRV2605LDGS", 152.4, 119.38, fp="Package_SO:VSSOP-10_3x3mm_P0.5mm", ref_at=(8.89, -11.43), val_at=(8.89, 11.43))
-    u2 = {"1": "DRV_REG", "2": "SCL", "3": "SDA", "4": "GND", "5": "HAP_EN", "7": "LRA+", "8": "GND", "9": "LRA-", "10": "+3V3"}
-    for n, net in u2.items():
-        s.connect("U2", n, net, stub=5.08)
-    x6, y6, _, _ = s.pin_pos("U2", "6")
-    x10, y10, _, _ = s.pin_pos("U2", "10")
-    s.wire(x6, y6, x6, y10 - 5.08)
-    s.wire(x6, y10 - 5.08, x10, y10 - 5.08)   # pin 6 (VDD/NC) も 3V3 へ
-    s.place("Connector_Generic:Conn_01x02", "J2", "LRA_VG1040003D", 205.74, 114.3,
-            fp="Connector_PinHeader_1.27mm:PinHeader_1x02_P1.27mm_Vertical")
-    s.connect("J2", "1", "LRA+", stub=5.08)
-    s.connect("J2", "2", "LRA-", stub=5.08)
-    s.text("LRA: Vybronics VG1040003D\n170Hz, 2.5Vrms, solder thin wires", 195.58, 124.46)
-
-    # decoupling & REG
-    for ref, val, x in [("C1", "1u", 119.38), ("C2", "100n", 127.0)]:
-        s.place("Device:C", ref, val, x, 137.16, fp=FP_C)
-        s.connect(ref, "1", "+3V3")
-        s.connect(ref, "2", "GND")
-    s.place("Device:C", "C3", "1u", 185.42, 139.7, fp=FP_C)
-    s.connect("C3", "1", "DRV_REG")
-    s.connect("C3", "2", "GND")
-    s.text("C1/C2: place next to U2 VDD (pin 10)", 111.76, 149.86)
+    # ---- J5 Adafruit DRV2605L Haptic Motor Controller (module)
+    s.place("Connector_Generic:Conn_01x05", "J5", "Adafruit_DRV2605L", 152.4, 116.84,
+            fp="Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical")
+    j5 = {"1": "+3V3", "2": "GND", "3": "SCL", "4": "SDA", "5": "NC"}
+    for n, net in j5.items():
+        s.connect("J5", n, net, stub=10.16 if n == "1" else 5.08)
+    s.text("J5: Adafruit DRV2605L Haptic Motor Controller (#2305)\npins VIN GND SCL SDA IN (check silkscreen order)\nIN unused. EN is tied high on the module:\nuse I2C standby (MODE reg) to save power\nLRA VG1040003D wires go straight to the module's\nmotor + / - terminals (not via this board)", 139.7, 142.24)
 
     # ---- I2C / INT pull-ups
     for i, (ref, net) in enumerate([("R1", "SDA"), ("R2", "SCL"), ("R3", "PPG_INT")]):

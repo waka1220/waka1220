@@ -43,8 +43,8 @@ SW_ACT = (1.3, 1.55)                       # レバー (幅, 本体からの突�
 SW_TRAVEL = 1.5                            # レバーの移動量
 SW_ZC = 17.3                               # スイッチ中心の高さ（上シェル側）
 SW_RECESS = (6.0, 3.6, 0.6)                # 爪をかけるための外側のくぼみ (幅, 高さ, 深さ)
-DRV = dict(l=18.0, w=20.0, h=3.0)          # DRV2605L ブレークアウト(仮)
-DRV_POS = (-2.0, 8.0)
+DRV = dict(l=25.8, w=17.8, h=4.6)          # Adafruit DRV2605L Haptic Motor Controller (#2305, STEMMA QT 版)
+DRV_POS = (-4.6, 8.0)                      # モーター端子側を +x（LRA 側）に向ける
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
 BATT_POS = (-21.0, 2.5)
 LRA_D, LRA_H = 10.0, 4.0                   # Vybronics VG1040003D

@@ -44,7 +44,7 @@ with schemdraw.Drawing(show=False) as d:
     d += (g := elm.Line().at(u1.BATN).left(0.9))
     d += elm.Ground().at(g.end)
     d += tag(u1.D2, "PPG_INT", "right")
-    d += tag(u1.D3, "HAP_EN", "right")
+    d += tag(u1.D3, "NC", "right")
     d += tag(u1.D4, "SDA", "right")
     d += tag(u1.D5, "SCL", "right")
     d += tag(u1.A1, "VBAT_SENSE", "right")
@@ -66,22 +66,19 @@ with schemdraw.Drawing(show=False) as d:
     d += (g := elm.Line().at(j1.GND).left(0.9))
     d += elm.Ground().at(g.end)
 
-    # ---------------- U2 DRV2605L + M1 LRA ----------------
+    # ---------------- J5 Adafruit DRV2605L module + M1 LRA ----------------
     u2 = elm.Ic(pins=[
-        pin("REG", "left"), pin("IN/TRIG", "left", "TRIG"), pin("SCL", "left"), pin("SDA", "left"),
-        pin("EN", "left"), pin("VDD", "left"),
-        pin("GND", "right"), pin("OUT-", "right", "OUTN"), pin("OUT+", "right", "OUTP"),
-    ], edgepadW=0.6, edgepadH=0.5, pinspacing=0.9, w=3.4, label="U2  DRV2605L", lblloc="bottom", lblofst=0.3).at((13, -7.5)).right()
+        pin("IN", "left"), pin("SDA", "left"), pin("SCL", "left"), pin("GND", "left"), pin("VIN", "left"),
+        pin("MOTOR-", "right", "OUTN"), pin("MOTOR+", "right", "OUTP"),
+    ], edgepadW=0.6, edgepadH=0.5, pinspacing=0.9, w=3.6,
+        label="J5  Adafruit DRV2605L\nHaptic Motor Controller", lblloc="bottom", lblofst=0.3).at((13, -7.5)).right()
     d += u2
-    d += tag(u2.VDD, "3V3", "left", 2.6)
-    d += tag(u2.EN, "HAP_EN", "left", 2.6)
-    d += tag(u2.SDA, "SDA", "left", 2.6)
-    d += tag(u2.SCL, "SCL", "left", 2.6)
-    d += (g := elm.Line().at(u2.TRIG).left(0.9))
+    d += tag(u2.VIN, "3V3", "left", 2.6)
+    d += (g := elm.Line().at(u2.GND).left(0.9))
     d += elm.Ground().at(g.end)
-    d += (r := elm.Line().at(u2.REG).left(1.4))
-    d += elm.Capacitor().down().at(r.end).label("C3 1µF", loc="bottom", fontsize=10).length(1.4)
-    d += elm.Ground()
+    d += tag(u2.SCL, "SCL", "left", 2.6)
+    d += tag(u2.SDA, "SDA", "left", 2.6)
+    d += elm.NoConnect().at(u2.IN)
     # LRA
     d += elm.Line().at(u2.OUTP).right(1.0)
     d += elm.Line().up(0.9)
@@ -92,12 +89,6 @@ with schemdraw.Drawing(show=False) as d:
     d += elm.Line().right(1.4)
     bot = d.here
     d += elm.Motor().endpoints(top, bot).label("M1  LRA\nVG1040003D\n170Hz 2.5Vrms", loc="bottom", ofst=0.3, fontsize=10)
-    d += (g := elm.Line().at(u2.GND).right(0.4))
-    d += elm.Ground().at(g.end)
-    # VDD decoupling (U2 の VDD ピンの近くに置く)
-    d += elm.Vdd().at((8.5, -10.5)).label("3V3", fontsize=10)
-    d += elm.Capacitor().at((8.5, -10.5)).down().label("C1 1µF\nC2 0.1µF\n(near U2 VDD)", loc="bottom", ofst=0.2, fontsize=10).length(1.4)
-    d += elm.Ground()
 
     # ---------------- I2C / INT pull-ups ----------------
     x0, y0 = -1.0, -4.5

@@ -9,12 +9,12 @@
 
 | XIAO ピン | GPIO | ネット | つながる先 |
 |---|---|---|---|
-| D4 | GPIO6 | SDA | MAX30102 SDA, DRV2605L SDA, R1 4.7k → 3V3 |
-| D5 | GPIO7 | SCL | MAX30102 SCL, DRV2605L SCL, R2 4.7k → 3V3 |
+| D4 | GPIO6 | SDA | MAX30102 SDA, Adafruit DRV2605L SDA, R1 4.7k → 3V3 |
+| D5 | GPIO7 | SCL | MAX30102 SCL, Adafruit DRV2605L SCL, R2 4.7k → 3V3 |
 | D2 | GPIO4 | PPG_INT | MAX30102 INT（オープンドレイン）, R3 4.7k → 3V3 |
-| D3 | GPIO5 | HAP_EN | DRV2605L EN（Low で待機・省電力） |
+| D3 | GPIO5 | – | 空き（Adafruit 基板は EN が常に High。待機は I²C の MODE レジスタで） |
 | A1 | GPIO3 | VBAT_SENSE | 電池電圧 ÷2（R4/R5 220k, C4 100nF） |
-| 3V3 | – | 3V3 | MAX30102 VIN, DRV2605L VDD, プルアップ |
+| 3V3 | – | 3V3 | MAX30102 VIN, Adafruit DRV2605L VIN, プルアップ |
 | BAT+ / BAT- | 裏面パッド | VBAT_SW / GND | SW1 経由で LiPo |
 | U.FL | – | – | 2.4 GHz 外付けアンテナ |
 
@@ -28,16 +28,13 @@ I²C アドレス: MAX30102 = 0x57, DRV2605L = 0x5A（かぶらない）。
 | 記号 | 部品 | 値・型番 | メモ |
 |---|---|---|---|
 | U1 | マイコン | Seeed XIAO ESP32C3 | 充電回路内蔵（USB-C） |
-| U2 | LRA ドライバ | TI DRV2605L | 自作基板なら VSSOP-10。ブレークアウト基板でも可 |
+| J5 | ハプティクドライバ | Adafruit DRV2605L Haptic Motor Controller (#2305) | 25.8×17.8×4.6 mm。ピン VIN GND SCL SDA IN |
 | J1 | 心拍センサー | MAX30102 モジュール（黒基板） | ピンヘッダは付けず線を直付け |
 | M1 | LRA | Vybronics VG1040003D | 170 Hz, 2.5 Vrms, φ10×4 mm |
 | BT1 | LiPo | 402030 (約250 mAh) | 保護回路付きを選ぶ |
 | SW1 | スライドスイッチ | 小型 SPDT | ケース側面に出す |
 | R1–R3 | 抵抗 | 4.7 kΩ | I²C / INT プルアップ |
 | R4, R5 | 抵抗 | 220 kΩ | 電池電圧の分圧 |
-| C1 | コンデンサ | 1 µF | U2 VDD の近く |
-| C2 | コンデンサ | 0.1 µF | U2 VDD の近く |
-| C3 | コンデンサ | 1 µF | U2 REG（内部レギュレータ出力） |
 | C4 | コンデンサ | 100 nF | ADC 入力の安定化 |
 
 ## 注意点
@@ -47,5 +44,5 @@ I²C アドレス: MAX30102 = 0x57, DRV2605L = 0x5A（かぶらない）。
 2. **SW1 が OFF だと充電できない**: XIAO の充電回路は BAT パッドにつながっているため。充電中はスイッチを ON にする。
 3. **DRV2605L の設定**: LRA モード（FEEDBACK の N_ERM_LRA=1）、定格 2.5 Vrms / 170 Hz で自動キャリブレーションを実行してから使う。
    心拍は RTP（リアルタイム再生）モードで「強いパルス → 約 0.2 秒 → 弱いパルス」を拍ごとに出す。
-4. **DRV2605L のピン番号**: 回路図はピン名で描いている。基板を描くときはデータシートのパッケージ図でピン番号を確認する。
+4. **LRA は Adafruit 基板のモーター端子（+ / −）に直接つなぐ**。メイン基板は経由しない。IN ピンは使わない。
 5. **MAX30102 の VIN**: 3V3 から給電。モジュール上のレギュレータで LED 用電圧が少し下がるので、波形が弱ければ LED 電流設定を上げる。
