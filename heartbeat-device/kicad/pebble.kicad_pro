@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "filename": "pebble.kicad_pro",
+    "version": 1
+  },
+  "sheets": [
+    [
+      "eac46203-0a7a-56fb-a090-d3eda6a8ffec",
+      ""
+    ]
+  ],
+  "boards": [],
+  "libraries": {
+    "pinned_footprint_libs": [],
+    "pinned_symbol_libs": []
+  }
+}
