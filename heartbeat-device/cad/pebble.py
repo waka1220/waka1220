@@ -30,8 +30,13 @@ WIN_X, WIN_Y = 7.0, 4.5      # MAX3010x の LED/PD が覗く窓
 
 # 部品（実物を測ったら更新する）
 XIAO = dict(l=21.0, w=17.8, h=4.5)        # XIAO ESP32C3 + 部品高さ（U.FL 外付けアンテナ）
-XIAO_POS = (-25.0, 8.0)                    # (x 開始, z 下面)
-USB_W, USB_H = 13.0, 8.0                   # USB-C プラグ用の開口
+# USB-C を外から直接挿せるように、石の端を平らにしてポートを面一で出す
+X_FLAT = 29.5                              # 端を x = -X_FLAT で平らにカット（全長 64 → 61.5）
+END_WALL = 1.6                             # 平らな端面の肉厚
+USB_OVERHANG = 0.8                         # XIAO の USB-C が基板端から出ている量（実測して更新）
+USB_HOLE = (9.8, 4.0)                      # レセプタクルが通る穴 (幅, 高さ)
+USB_CB = (12.6, 7.2, 0.8)                  # プラグ根元が入る外側の座ぐり (幅, 高さ, 深さ)
+XIAO_POS = (-X_FLAT + END_WALL + 0.1, 8.0) # (x 開始 = 基板の USB 側の端, z 下面)
 DRV = dict(l=18.0, w=20.0, h=3.0)          # DRV2605L ブレークアウト(仮)
 DRV_POS = (-2.0, 8.0)
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
@@ -84,7 +89,15 @@ outer = loft([(z, L / 2 * s, W / 2 * s) for z, s in PROFILE])
 inner_z = [WALL, 5.0, 9.0, 13.0, 18.0, 21.0, INNER_TOP_Z]
 inner = loft([(z, *inner_ab(z)) for z in inner_z])
 
+big = 200
+outer = outer.intersect(box(-X_FLAT, big, -big, big, -big, big))
+inner = inner.intersect(box(-X_FLAT + END_WALL, big, -big, big, -big, big))
 shell = outer.cut(inner)
+
+# XIAO の角が曲面の内壁に当たらないよう、XIAO の周りだけ内側を削る
+xiao_pocket = box(-X_FLAT + END_WALL, XIAO_POS[0] + 8.0, -XIAO["w"] / 2 - 0.3, XIAO["w"] / 2 + 0.3,
+                  TRAY_Z, XIAO_POS[1] + XIAO["h"] + 0.3)
+shell = shell.cut(xiao_pocket)
 
 # 親指くぼみ（球で削る）
 dimple = cq.Workplane("XY").sphere(DIMPLE_R).translate((0, 0, H - DIMPLE_DEPTH + DIMPLE_R))
@@ -94,15 +107,15 @@ shell = shell.cut(dimple)
 shell = shell.cut(box(-WIN_X / 2, WIN_X / 2, -WIN_Y / 2, WIN_Y / 2, INNER_TOP_Z - 1, H + 1)
                   .edges("|Z").fillet(1.0))
 
-# USB-C 開口（XIAO の端）
+# USB-C 開口（平らな端面に、レセプタクル用の穴 + プラグ根元用の座ぐり）
 usb_zc = XIAO_POS[1] + 1.0 + 1.6        # PCB 下面 + 板厚 + コネクタ中心
-usb = (cq.Workplane("YZ").workplane(offset=-L / 2 - 2)
-       .center(0, usb_zc).rect(USB_W, USB_H).extrude(L / 2 + 2 + XIAO_POS[0])
-       .edges("|X").fillet(2.5))
-shell = shell.cut(usb)
+usb_hole = (box(-X_FLAT - 1, -X_FLAT + END_WALL + 0.5, -USB_HOLE[0] / 2, USB_HOLE[0] / 2,
+                usb_zc - USB_HOLE[1] / 2, usb_zc + USB_HOLE[1] / 2).edges("|X").fillet(1.5))
+usb_cb = (box(-X_FLAT - 1, -X_FLAT + USB_CB[2], -USB_CB[0] / 2, USB_CB[0] / 2,
+              usb_zc - USB_CB[1] / 2, usb_zc + USB_CB[1] / 2).edges("|X").fillet(2.5))
+shell = shell.cut(usb_hole).cut(usb_cb)
 
 # 分割
-big = 200
 bottom = shell.intersect(box(-big, big, -big, big, -1, SPLIT_Z))
 top = shell.cut(box(-big, big, -big, big, -1, SPLIT_Z))
 
@@ -110,7 +123,7 @@ top = shell.cut(box(-big, big, -big, big, -1, SPLIT_Z))
 a0, b0 = inner_ab(SPLIT_Z + LIP_H, LIP_GAP)
 lip = (cq.Workplane("XY").workplane(offset=SPLIT_Z - 0.5)
        .ellipse(a0, b0).ellipse(a0 - LIP_T, b0 - LIP_T).extrude(LIP_H + 0.5))
-lip = lip.cut(usb.translate((0, 0, 0)))
+lip = lip.intersect(box(-X_FLAT + END_WALL + LIP_GAP, big, -big, big, -big, big))
 bottom = bottom.union(lip)
 
 # --- 下シェル: LRA ポケット（床を薄く + 位置決めリング）
@@ -136,7 +149,10 @@ top = top.union(fr)
 # ============================================================
 ta, tb = inner_ab(TRAY_Z, 0.4)
 tray = (cq.Workplane("XY").workplane(offset=TRAY_Z).ellipse(ta, tb).extrude(TRAY_T))
-tray = tray.cut(usb)
+tray = tray.intersect(box(-X_FLAT + END_WALL + 0.3, big, -big, big, -big, big))
+# ケーブルを挿す力を受け止めるストッパー（XIAO の後ろ端）
+xe = XIAO_POS[0] + XIAO["l"]
+tray = tray.union(box(xe + 0.2, xe + 1.8, -6, 6, TRAY_Z + TRAY_T - 0.1, TRAY_Z + TRAY_T + 2.5))
 # 配線用スロット
 tray = tray.cut(box(-6, -3, -6, 6, TRAY_Z - 1, TRAY_Z + 3))
 tray = tray.cut(box(11, 15, -7, 7, TRAY_Z - 1, TRAY_Z + 3))
@@ -146,7 +162,8 @@ tray = tray.cut(box(11, 15, -7, 7, TRAY_Z - 1, TRAY_Z + 3))
 # ============================================================
 xz = XIAO_POS[1]
 parts = {
-    "xiao":    box(XIAO_POS[0], XIAO_POS[0] + XIAO["l"], -XIAO["w"] / 2, XIAO["w"] / 2, xz, xz + XIAO["h"]),
+    "xiao":    box(XIAO_POS[0], XIAO_POS[0] + XIAO["l"], -XIAO["w"] / 2, XIAO["w"] / 2, xz, xz + XIAO["h"])
+               .union(box(XIAO_POS[0] - USB_OVERHANG, XIAO_POS[0] + 7.5, -4.5, 4.5, xz + 1.0, xz + 1.0 + 3.2)),
     "drv2605": box(DRV_POS[0], DRV_POS[0] + DRV["l"], -DRV["w"] / 2, DRV["w"] / 2, DRV_POS[1], DRV_POS[1] + DRV["h"]),
     "battery": box(BATT_POS[0], BATT_POS[0] + BATT["l"], -BATT["w"] / 2, BATT["w"] / 2, BATT_POS[1], BATT_POS[1] + BATT["h"]),
     "lra":     cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(LRA_X, 0).circle(LRA_D / 2).extrude(LRA_H),
