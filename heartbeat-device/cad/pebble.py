@@ -39,7 +39,8 @@ BATT_POS = (-21.0, 2.5)
 LRA_D, LRA_H = 10.0, 4.0                   # Vybronics VG1040003D
 LRA_X = 16.5
 LRA_FLOOR = 1.2                            # LRA 直下の床を薄くして振動を伝える
-SENSOR = dict(l=15.0, w=15.0, h=3.0)       # MAX3010x モジュール(仮)
+SENSOR = dict(l=21.0, w=16.0, h=3.2)       # 黒い MAX30102 モジュール（ピンヘッダなし・部品面を上に）
+                                           # 基板 1.6 + 部品 1.6。実測したら更新
 TRAY_Z, TRAY_T = 7.0, 1.0                  # 中板（XIAO と DRV を載せる）
 
 OUT = Path(__file__).parent / "out"
@@ -126,9 +127,8 @@ for px, py in post_pts:
                           .center(px, py).circle(2.0).extrude(TRAY_Z - WALL + 0.5))
 
 # --- 上シェル: センサーモジュール保持枠
-fr_o = SENSOR["l"] + 2.4
 fr = (cq.Workplane("XY").workplane(offset=INNER_TOP_Z - 4.0)
-      .rect(fr_o, fr_o).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(4.5))
+      .rect(SENSOR["l"] + 2.4, SENSOR["w"] + 2.4).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(4.5))
 top = top.union(fr)
 
 # ============================================================
