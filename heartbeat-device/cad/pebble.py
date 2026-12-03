@@ -37,6 +37,12 @@ USB_OVERHANG = 0.8                         # XIAO の USB-C が基板端から�
 USB_HOLE = (9.8, 4.0)                      # レセプタクルが通る穴 (幅, 高さ)
 USB_CB = (12.6, 7.2, 0.8)                  # プラグ根元が入る外側の座ぐり (幅, 高さ, 深さ)
 XIAO_POS = (-X_FLAT + END_WALL + 0.1, 8.0) # (x 開始 = 基板の USB 側の端, z 下面)
+# 電源スイッチ C&K PCM12（横向きスライド）を USB-C の上、同じ端面に出す
+SW_BODY = (6.7, 2.6, 1.4)                  # 本体 (幅 y, 奥行き x, 高さ z)
+SW_ACT = (1.3, 1.55)                       # レバー (幅, 本体からの突き出し)
+SW_TRAVEL = 1.5                            # レバーの移動量
+SW_ZC = 17.3                               # スイッチ中心の高さ（上シェル側）
+SW_RECESS = (6.0, 3.6, 0.6)                # 爪をかけるための外側のくぼみ (幅, 高さ, 深さ)
 DRV = dict(l=18.0, w=20.0, h=3.0)          # DRV2605L ブレークアウト(仮)
 DRV_POS = (-2.0, 8.0)
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
@@ -115,6 +121,14 @@ usb_cb = (box(-X_FLAT - 1, -X_FLAT + USB_CB[2], -USB_CB[0] / 2, USB_CB[0] / 2,
               usb_zc - USB_CB[1] / 2, usb_zc + USB_CB[1] / 2).edges("|X").fillet(2.5))
 shell = shell.cut(usb_hole).cut(usb_cb)
 
+# 電源スイッチのスロット + 爪用のくぼみ
+sw_slot_w = SW_ACT[0] + SW_TRAVEL + 0.6
+sw_slot = box(-X_FLAT - 1, -X_FLAT + END_WALL + 0.5, -sw_slot_w / 2, sw_slot_w / 2,
+              SW_ZC - 0.9, SW_ZC + 0.9)
+sw_rec = (box(-X_FLAT - 1, -X_FLAT + SW_RECESS[2], -SW_RECESS[0] / 2, SW_RECESS[0] / 2,
+              SW_ZC - SW_RECESS[1] / 2, SW_ZC + SW_RECESS[1] / 2).edges("|X").fillet(1.2))
+shell = shell.cut(sw_slot).cut(sw_rec)
+
 # 分割
 bottom = shell.intersect(box(-big, big, -big, big, -1, SPLIT_Z))
 top = shell.cut(box(-big, big, -big, big, -1, SPLIT_Z))
@@ -144,6 +158,15 @@ fr = (cq.Workplane("XY").workplane(offset=INNER_TOP_Z - 4.0)
       .rect(SENSOR["l"] + 2.4, SENSOR["w"] + 2.4).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(4.5))
 top = top.union(fr)
 
+# --- 上シェル: スイッチの受け台（床 + 左右の壁。スライドの力を左右の壁で受ける）
+x_in = -X_FLAT + END_WALL
+sw_z0 = SW_ZC - SW_BODY[2] / 2
+cradle = (box(x_in - 0.2, x_in + SW_BODY[1] + 0.6, -SW_BODY[0] / 2 - 1.4, SW_BODY[0] / 2 + 1.4, sw_z0 - 0.9, sw_z0)
+          .union(box(x_in - 0.2, x_in + SW_BODY[1] + 0.6, SW_BODY[0] / 2 + 0.15, SW_BODY[0] / 2 + 1.4, sw_z0 - 0.9, sw_z0 + SW_BODY[2]))
+          .union(box(x_in - 0.2, x_in + SW_BODY[1] + 0.6, -SW_BODY[0] / 2 - 1.4, -SW_BODY[0] / 2 - 0.15, sw_z0 - 0.9, sw_z0 + SW_BODY[2])))
+cradle = cradle.intersect(outer)          # 外にはみ出さない
+top = top.union(cradle.cut(sw_slot))
+
 # ============================================================
 # 中板（別パーツ）
 # ============================================================
@@ -167,6 +190,10 @@ parts = {
     "drv2605": box(DRV_POS[0], DRV_POS[0] + DRV["l"], -DRV["w"] / 2, DRV["w"] / 2, DRV_POS[1], DRV_POS[1] + DRV["h"]),
     "battery": box(BATT_POS[0], BATT_POS[0] + BATT["l"], -BATT["w"] / 2, BATT["w"] / 2, BATT_POS[1], BATT_POS[1] + BATT["h"]),
     "lra":     cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(LRA_X, 0).circle(LRA_D / 2).extrude(LRA_H),
+    "switch":  box(-X_FLAT + END_WALL, -X_FLAT + END_WALL + SW_BODY[1], -SW_BODY[0] / 2, SW_BODY[0] / 2,
+                   SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
+               .union(box(-X_FLAT + END_WALL - SW_ACT[1], -X_FLAT + END_WALL + 0.01, -SW_ACT[0] / 2 - SW_TRAVEL / 2,
+                          SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_ZC - 0.5, SW_ZC + 0.5)),
     "sensor":  box(-SENSOR["l"] / 2, SENSOR["l"] / 2, -SENSOR["w"] / 2, SENSOR["w"] / 2,
                    INNER_TOP_Z - SENSOR["h"], INNER_TOP_Z),
 }
@@ -199,7 +226,7 @@ if __name__ == "__main__":
     check_interference()
     colors = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "tray": (0.75, 0.75, 0.72),
               "xiao": (0.15, 0.45, 0.30), "drv2605": (0.20, 0.30, 0.65), "battery": (0.80, 0.80, 0.82),
-              "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55)}
+              "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55), "switch": (0.20, 0.20, 0.22)}
     asm = cq.Assembly()
     for name, obj in {**printed, **parts}.items():
         asm.add(obj, name=name, color=cq.Color(*colors[name]))

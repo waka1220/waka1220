@@ -41,7 +41,7 @@
 | J1 | `PinHeader_1x07_P2.54mm`（MAX30102 モジュールへ線を出すパッド）|
 | J2, J4 | `PinHeader_1x02_P1.27mm`（LRA・XIAO 電池パッドへ線を出すパッド）|
 | J3 | `JST_PH_B2B-PH-K`（LiPo のコネクタに合わせて変更）|
-| SW1 | `SW_SPDT_PCM12`（横向きスライドスイッチ、ケース側面から操作）|
+| SW1 | `PinHeader_1x03_P1.27mm`（線を出すパッド。スイッチ本体 C&K PCM12 は上シェルの USB-C の上に固定）|
 
 ## 基板を発注する前に確認すること
 

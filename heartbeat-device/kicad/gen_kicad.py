@@ -320,10 +320,11 @@ def build():
     # J3 pins face left by default -> put labels to the left
     s.connect("J3", "1", "VBAT_RAW", stub=5.08)
     s.connect("J3", "2", "GND", stub=5.08)
-    s.place("Switch:SW_SPDT", "SW1", "SW_SPDT", 58.42, 152.4, fp="Button_Switch_SMD:SW_SPDT_PCM12")
+    s.place("Switch:SW_SPDT", "SW1", "C&K_PCM12", 58.42, 152.4, fp="Connector_PinHeader_1.27mm:PinHeader_1x03_P1.27mm_Vertical")
     s.connect("SW1", "2", "VBAT_RAW", stub=5.08)
     s.connect("SW1", "1", "VBAT_SW", stub=5.08)
     s.connect("SW1", "3", "NC")
+    s.text("SW1: mounted in top shell next to USB-C,\nwired to these 3 pads (pin 3 unused)", 45.72, 142.24)
     s.place("Connector_Generic:Conn_01x02", "J4", "XIAO_BAT_pads", 101.6, 152.4,
             fp="Connector_PinHeader_1.27mm:PinHeader_1x02_P1.27mm_Vertical")
     s.connect("J4", "1", "VBAT_SW", stub=5.08)
