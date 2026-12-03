@@ -1,0 +1,135 @@
+"""
+心拍ペブル v0 回路図 (schemdraw)
+    pip install schemdraw
+    python schematic.py   -> schematic.svg / schematic.png
+ネットは名前（SDA, SCL, 3V3 …）でつながっている。同じ名前のラベル同士が接続。
+"""
+from pathlib import Path
+import schemdraw
+import schemdraw.elements as elm
+
+HERE = Path(__file__).parent
+schemdraw.config(fontsize=11, lw=1.3)
+
+
+def tag(at, name, direction="right", length=0.9):
+    """ピン先に短い線を引いてネット名を付ける"""
+    ln = elm.Line().at(at)
+    ln = getattr(ln, direction)(length)
+    loc = {"right": "right", "left": "left", "up": "top", "down": "bottom"}[direction]
+    return ln.label(name, loc=loc, fontsize=11, color="#c00020")
+
+
+def pin(name, side, anchor=None, **kw):
+    return elm.IcPin(name=name, side=side, anchorname=anchor or name.replace("/", "_").replace("+", "P").replace("-", "N"), **kw)
+
+
+with schemdraw.Drawing(show=False) as d:
+    d.config(unit=2.2)
+
+    # ---------------- U1 XIAO ESP32C3 ----------------
+    u1 = elm.Ic(pins=[
+        pin("BAT-", "left", "BATN"), pin("BAT+", "left", "BATP"),
+        pin("GND", "left"), pin("5V", "left", "V5"), pin("3V3", "left", "V33"),
+        pin("A1", "right", "A1"), pin("D5 SCL", "right", "D5"),
+        pin("D4 SDA", "right", "D4"), pin("D3", "right", "D3"),
+        pin("D2", "right", "D2"), pin("U.FL", "top", "ANT"),
+    ], edgepadW=1.4, edgepadH=0.6, pinspacing=0.9, w=6.6, label="U1  XIAO ESP32C3", lblloc="bottom", lblofst=0.3).at((0, 0)).right()
+    d += u1
+    d += tag(u1.V33, "3V3", "left")
+    d += tag(u1.V5, "NC", "left")
+    d += (g := elm.Line().at(u1.GND).left(0.9))
+    d += elm.Ground().at(g.end)
+    d += tag(u1.BATP, "VBAT_SW", "left")
+    d += (g := elm.Line().at(u1.BATN).left(0.9))
+    d += elm.Ground().at(g.end)
+    d += tag(u1.D2, "PPG_INT", "right")
+    d += tag(u1.D3, "HAP_EN", "right")
+    d += tag(u1.D4, "SDA", "right")
+    d += tag(u1.D5, "SCL", "right")
+    d += tag(u1.A1, "VBAT_SENSE", "right")
+    d += elm.Line().at(u1.ANT).up(0.6)
+    d += elm.Antenna().label("2.4 GHz FPC antenna", loc="right", fontsize=10)
+
+    # ---------------- J1 MAX30102 module ----------------
+    j1 = elm.Ic(pins=[
+        pin("GND", "left"), pin("RD", "left"), pin("IRD", "left"), pin("INT", "left"),
+        pin("SCL", "left"), pin("SDA", "left"), pin("VIN", "left"),
+    ], edgepadW=0.6, edgepadH=0.5, pinspacing=0.9, w=3.4, label="J1  MAX30102 module\n(remove its 3x 4.7k pull-ups)", lblloc="bottom", lblofst=0.3).at((13, 0.4)).right()
+    d += j1
+    d += tag(j1.VIN, "3V3", "left")
+    d += tag(j1.SDA, "SDA", "left")
+    d += tag(j1.SCL, "SCL", "left")
+    d += tag(j1.INT, "PPG_INT", "left")
+    d += elm.NoConnect().at(j1.IRD)
+    d += elm.NoConnect().at(j1.RD)
+    d += (g := elm.Line().at(j1.GND).left(0.9))
+    d += elm.Ground().at(g.end)
+
+    # ---------------- U2 DRV2605L + M1 LRA ----------------
+    u2 = elm.Ic(pins=[
+        pin("REG", "left"), pin("IN/TRIG", "left", "TRIG"), pin("SCL", "left"), pin("SDA", "left"),
+        pin("EN", "left"), pin("VDD", "left"),
+        pin("GND", "right"), pin("OUT-", "right", "OUTN"), pin("OUT+", "right", "OUTP"),
+    ], edgepadW=0.6, edgepadH=0.5, pinspacing=0.9, w=3.4, label="U2  DRV2605L", lblloc="bottom", lblofst=0.3).at((13, -7.5)).right()
+    d += u2
+    d += tag(u2.VDD, "3V3", "left", 2.6)
+    d += tag(u2.EN, "HAP_EN", "left", 2.6)
+    d += tag(u2.SDA, "SDA", "left", 2.6)
+    d += tag(u2.SCL, "SCL", "left", 2.6)
+    d += (g := elm.Line().at(u2.TRIG).left(0.9))
+    d += elm.Ground().at(g.end)
+    d += (r := elm.Line().at(u2.REG).left(1.4))
+    d += elm.Capacitor().down().at(r.end).label("C3 1µF", loc="bottom", fontsize=10).length(1.4)
+    d += elm.Ground()
+    # LRA
+    d += elm.Line().at(u2.OUTP).right(1.0)
+    d += elm.Line().up(0.9)
+    d += elm.Line().right(1.4)
+    top = d.here
+    d += elm.Line().at(u2.OUTN).right(1.0)
+    d += elm.Line().down(0.9)
+    d += elm.Line().right(1.4)
+    bot = d.here
+    d += elm.Motor().endpoints(top, bot).label("M1  LRA\nVG1040003D\n170Hz 2.5Vrms", loc="bottom", ofst=0.3, fontsize=10)
+    d += (g := elm.Line().at(u2.GND).right(0.4))
+    d += elm.Ground().at(g.end)
+    # VDD decoupling (U2 の VDD ピンの近くに置く)
+    d += elm.Vdd().at((8.5, -10.5)).label("3V3", fontsize=10)
+    d += elm.Capacitor().at((8.5, -10.5)).down().label("C1 1µF\nC2 0.1µF\n(near U2 VDD)", loc="bottom", ofst=0.2, fontsize=10).length(1.4)
+    d += elm.Ground()
+
+    # ---------------- I2C / INT pull-ups ----------------
+    x0, y0 = -1.0, -4.5
+    for i, (ref, net) in enumerate([("R1", "SDA"), ("R2", "SCL"), ("R3", "PPG_INT")]):
+        x = x0 + i * 2.2
+        d += elm.Vdd().at((x, y0)).label("3V3", fontsize=10)
+        d += elm.Resistor().at((x, y0)).down().label(f"{ref}\n4.7k", loc="bottom", ofst=0.15, fontsize=10)
+        d += elm.Line().down(0.5)
+        d += elm.Label().label(net, loc="bottom", color="#c00020", fontsize=11)
+
+    # ---------------- Power: battery, switch, divider ----------------
+    bx, by = -1.0, -11.0
+    d += (bt := elm.BatteryCell().at((bx, by)).up())
+    bt_top = bt.end
+    d += elm.Label().at((bx - 2.3, by + 1.1)).label("BT1  LiPo 3.7V\n402030 250mAh", fontsize=10)
+    d += elm.Ground().at((bx, by))
+    d += elm.Switch().at(bt_top).right().label("SW1 slide", fontsize=10)
+    d += elm.Dot()
+    node = d.here
+    d += elm.Line().right(1.2).label("VBAT_SW", loc="right", color="#c00020", fontsize=11)
+    d += elm.Resistor().at(node).down().label("R4\n220k", loc="bottom", fontsize=10)
+    d += elm.Dot()
+    mid = d.here
+    d += elm.Resistor().down().label("R5\n220k", loc="bottom", fontsize=10)
+    d += elm.Ground()
+    d += elm.Line().at(mid).right(1.6)
+    d += elm.Dot()
+    tap = d.here
+    d += elm.Line().right(1.0).label("VBAT_SENSE", loc="right", color="#c00020", fontsize=11)
+    d += elm.Capacitor().at(tap).down().label("C4\n100nF", loc="bottom", fontsize=10).length(1.6)
+    d += elm.Ground()
+
+    d.save(str(HERE / "schematic.svg"))
+    d.save(str(HERE / "schematic.png"), dpi=110)
+print("saved")
