@@ -29,7 +29,7 @@ DIMPLE_R, DIMPLE_DEPTH = 30.0, 2.5
 WIN_X, WIN_Y = 7.0, 4.5      # MAX3010x の LED/PD が覗く窓
 
 # 部品（実物を測ったら更新する）
-XIAO = dict(l=21.0, w=17.8, h=4.5)        # XIAO ESP32C3/C6 + 部品高さ
+XIAO = dict(l=21.0, w=17.8, h=4.5)        # XIAO ESP32C3 + 部品高さ（U.FL 外付けアンテナ）
 XIAO_POS = (-25.0, 8.0)                    # (x 開始, z 下面)
 USB_W, USB_H = 13.0, 8.0                   # USB-C プラグ用の開口
 DRV = dict(l=18.0, w=20.0, h=3.0)          # DRV2605L ブレークアウト(仮)
