@@ -79,6 +79,75 @@ def union(items):
     return out
 
 
+WIRE_R = 0.3                             # AWG30 くらいの被覆線
+
+
+def tube(pts, r=WIRE_R):
+    """折れ線に沿った線（円柱 + 角に球）"""
+    out = None
+    for a, b in zip(pts, pts[1:]):
+        va, vb = cq.Vector(*a), cq.Vector(*b)
+        d = vb - va
+        if d.Length < 1e-6:
+            continue
+        seg = cq.Workplane("XY").add(cq.Solid.makeCylinder(r, d.Length, va, d.normalized()))
+        out = seg if out is None else out.union(seg)
+    for c in pts[1:-1]:
+        out = out.union(cq.Workplane("XY").add(cq.Solid.makeSphere(r, cq.Vector(*c), angleDegrees1=-90, angleDegrees2=90)))
+    return out
+
+
+def wire_color(net):
+    return "wire_red" if net in ("+3V3", "VBAT_SW", "VBAT_RAW") else "wire_black" if net == "GND" else "wire_sig"
+
+
+def wire_routes(gm, mt):
+    """線の通り道。直交の折れ線で、高さ（z）をずらして交差させる。
+    ケース・部品との干渉は check() で確認している"""
+    pad = {(p["ref"], p["num"]): p for p in gm["pads"]}
+    w = {"wire_red": [], "wire_black": [], "wire_sig": [], "wire_lra": []}
+
+    # J1 → MAX30102（上シェルの枠の中、下面 z=21.3 のピン列 x=-8.9）。枠の下端 z=20.5 より下を通してから立ち上げる
+    sx, sz = -8.9, pb.INNER_TOP_Z - pb.SENSOR["h"]
+    used = [n for n in "1234567" if pad[("J1", n)]["net"]]
+    for lvl, n in enumerate(used):
+        p = pad[("J1", n)]
+        y_s, z = 7.62 - 2.54 * (int(n) - 1), 17.2 + 0.6 * lvl
+        w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_s, z),
+                                        (sx, y_s, z), (sx, y_s, sz)])
+
+    # J6 → OLED（画面モジュール裏、x=-4.4 のピン列 GND VCC SCL SDA）
+    dz_ = pb.parts["display"].val().BoundingBox().zmin
+    for k in range(4):
+        p = pad[("J6", str(k + 1))]
+        y_o, z = -3.81 + 2.54 * k, 14.4 + 0.7 * k
+        w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_o, z),
+                                        (-4.4, y_o, z), (-4.4, y_o, dz_)])
+
+    # SW1 → スライドスイッチ（上シェルの受け台、背面 x=-29.3。1 = VBAT_SW、2 = 共通 = VBAT_RAW）
+    sw = pb.parts["switch"].val().BoundingBox()
+    sw_x, sw_z = sw.xmax, (sw.zmin + sw.zmax) / 2
+    for lvl, (n, y_t) in enumerate((("1", -1.5), ("2", 0.0))):
+        p = pad[("SW1", n)]
+        z = 15.6 + 0.6 * lvl
+        w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_t, z),
+                                        (sw_x + 1.0, y_t, z), (sw_x + 1.0, y_t, sw_z), (sw_x, y_t, sw_z)])
+
+    # 電池 → J3。電池の端（x=-21）から出て、電池の横を回り、基板の穴から上へ
+    b0 = pb.BATT_POS[0]
+    j3p, j3g = pad[("J3", "1")], pad[("J3", "2")]
+    jt = mt + 6.0                                          # JST の上面（ここにプラグが刺さる）
+    for key, yb, zb, xs, zt, j in (("wire_red", -7.0, 4.9, -20.4, 15.0, j3p), ("wire_black", -8.5, 4.0, -19.2, 15.8, j3g)):
+        w[key].append([(b0, yb, zb), (b0 - 1.0 + (0.4 if key == "wire_black" else 0), yb, zb),
+                       (b0 - 1.0 + (0.4 if key == "wire_black" else 0), -11.6, zb), (xs, -11.6, zb),
+                       (xs, -11.6, zt), (xs, j["y"], zt), (j["x"], j["y"], zt), (j["x"], j["y"], jt)])
+
+    # DRV2605L の + / - 端子 → LRA（基板の穴から下へ）
+    for y in (1.5, -1.5):
+        w["wire_lra"].append([(20.2, y, MAIN_Z0 + 1.0 + 0.6 + 1.6), (20.2, y, 11.0), (23.7, y, 11.0), (23.7, y, 4.8), (21.4, y, 4.8)])
+    return w
+
+
 def build():
     gm, gu = GEO["main"], GEO["uwb"]
     mt = MAIN_Z0 + gm["thickness"]            # メイン基板の上面
@@ -135,14 +204,9 @@ def build():
     g["uwb_pins"] = union(pins)
     g["drv_pins"] = union(dpins)
 
-    # --- 線（センサー・画面・スイッチ・電池パッドへ。色はネットで分ける）
-    wires = {"wire_red": [], "wire_black": [], "wire_sig": []}
-    for p in gm["pads"]:
-        if p["ref"] in ("J1", "J4", "J6", "SW1") and p["net"]:
-            k = "wire_red" if p["net"] in ("+3V3", "VBAT_SW", "VBAT_RAW") else "wire_black" if p["net"] == "GND" else "wire_sig"
-            wires[k].append(cq.Workplane("XY").workplane(offset=mt).center(p["x"], p["y"]).circle(0.45).extrude(3.5))
-    for k, v in wires.items():
-        g[k] = union(v)
+    # --- 線（行き先まで。色はネットで分ける: 赤 = 電源、黒 = GND、黄 = 信号、青 = LRA）
+    for k, v in wire_routes(gm, mt).items():
+        g[k] = union(tube(pts) for pts in v)
 
     # --- DWM3000
     ub = body(gu, "U3")
@@ -166,10 +230,11 @@ COLORS = {
     "xiao": (0.12, 0.42, 0.27), "xiao_metal": (0.78, 0.79, 0.82), "drv": (0.17, 0.27, 0.62), "chips": (0.08, 0.08, 0.09),
     "resistors": (0.10, 0.10, 0.10), "capacitors": (0.72, 0.58, 0.38), "sockets": (0.10, 0.10, 0.11), "headers": (0.10, 0.10, 0.11), "uwb_pins": (0.86, 0.70, 0.30), "drv_pins": (0.86, 0.70, 0.30),
     "jst": (0.93, 0.91, 0.84),
-    "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_sig": (0.95, 0.75, 0.10),
+    "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_sig": (0.95, 0.75, 0.10), "wire_lra": (0.25, 0.45, 0.85),
     "dwm_pcb": (0.15, 0.30, 0.25), "dwm_can": (0.80, 0.81, 0.84), "uwb_antenna": (0.90, 0.35, 0.30),
     "spacers": (0.70, 0.71, 0.74),
     "shell_bottom": (0.86, 0.68, 0.62), "battery": (0.80, 0.80, 0.82), "lra": (0.85, 0.65, 0.15),
+    "sensor": (0.45, 0.20, 0.55), "display": (0.10, 0.12, 0.16), "switch": (0.20, 0.20, 0.22),
 }
 
 
@@ -195,7 +260,7 @@ if __name__ == "__main__":
     asm = cq.Assembly()
     for k, v in g.items():
         asm.add(v, name=k, color=cq.Color(*COLORS[k]))
-    for k in ("shell_bottom", "battery", "lra"):           # 位置関係を見るための周辺部品
+    for k in ("shell_bottom", "battery", "lra", "sensor", "display", "switch"):   # 線の行き先と位置関係を見るための周辺部品
         asm.add(pb.bottom if k == "shell_bottom" else pb.parts[k], name=k, color=cq.Color(*COLORS[k]))
     asm.save(str(OUT / "pcb_assembly.glb"))
     asm.save(str(OUT / "pcb_assembly.step"))

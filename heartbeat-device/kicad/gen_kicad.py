@@ -73,6 +73,11 @@ def xiao_symbol_text():
         y = 7.62 - 2.54 * i
         pins.append(f'      (pin bidirectional line (at -15.24 {y:.2f} 0) (length 2.54)\n'
                     f'        (name "{nm}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))')
+    # 裏面の電池パッド（BAT+ / BAT-）。メイン基板のスルーホールから下側ではんだを流して付ける
+    pins.append('      (pin power_in line (at -15.24 -12.70 0) (length 2.54)\n'
+                '        (name "BAT+" (effects (font (size 1.27 1.27)))) (number "15" (effects (font (size 1.27 1.27)))))')
+    pins.append('      (pin power_in line (at 15.24 -12.70 180) (length 2.54)\n'
+                '        (name "BAT-" (effects (font (size 1.27 1.27)))) (number "16" (effects (font (size 1.27 1.27)))))')
     types = {"14": "power_in", "13": "power_in", "12": "power_out"}
     for i, (num, nm) in enumerate(XIAO_RIGHT):
         y = 7.62 - 2.54 * i
@@ -81,12 +86,12 @@ def xiao_symbol_text():
                     f'        (name "{nm}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))')
     return f'''  (symbol "XIAO_ESP32C3" (pin_names (offset 1.016)) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 11.43 0) (effects (font (size 1.27 1.27))))
-    (property "Value" "XIAO_ESP32C3" (at 0 -11.43 0) (effects (font (size 1.27 1.27))))
+    (property "Value" "XIAO_ESP32C3" (at 0 -16.51 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "pebble:XIAO_ESP32C3_THT" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (property "Datasheet" "https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (property "ki_description" "Seeed Studio XIAO ESP32C3 module (USB-C, LiPo charger, U.FL antenna)" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (symbol "XIAO_ESP32C3_0_1"
-      (rectangle (start -12.7 10.16) (end 12.7 -10.16) (stroke (width 0.254) (type default)) (fill (type background)))
+      (rectangle (start -12.7 10.16) (end 12.7 -13.97) (stroke (width 0.254) (type default)) (fill (type background)))
     )
     (symbol "XIAO_ESP32C3_1_1"
 {chr(10).join(pins)}
@@ -119,6 +124,9 @@ def xiao_footprint_text():
 '''
 
 
+XIAO_BAT_PADS = [("15", -4.0, -2.0), ("16", -4.0, 2.0)]   # (番号, x, y) 仮位置。y は KiCad 座標（下向き）
+
+
 def xiao_smd_footprint_text():
     """XIAO をメイン基板に直接はんだ付けする版（キャスタレーション）。基板の向きに合わせて USB-C を -X に向けてある。
     ピン位置は仮: 2.54 mm ピッチ、列間 15.24 mm。Seeed 公式フットプリントと照合すること。"""
@@ -130,9 +138,15 @@ def xiao_smd_footprint_text():
     pad_txt = "\n".join(
         f'  (pad "{n}" smd rect (at {x:.2f} {y:.2f}) (size 1.3 2.2) (layers "F.Cu" "F.Paste" "F.Mask"))'
         for n, x, y in pads)
+    # 裏面 BAT+ / BAT- の真下にスルーホール。基板の裏からはんだを流し込んで XIAO のパッドとつなぐ。
+    # 位置は仮（USB 側寄り・中心線の両側）: Seeed フォーラムの DXF か実物で必ず合わせること
+    for n, x, y in XIAO_BAT_PADS:
+        pad_txt += f'\n  (pad "{n}" thru_hole circle (at {x:.2f} {y:.2f}) (size 2.0 2.0) (drill 1.2) (layers "*.Cu" "*.Mask"))'
+    pad_txt += f'\n  (fp_text user "BAT+" (at {XIAO_BAT_PADS[0][1]:.2f} {XIAO_BAT_PADS[0][2] - 1.8:.2f}) (layer "F.Fab") (effects (font (size 0.6 0.6) (thickness 0.1))))'
+    pad_txt += f'\n  (fp_text user "BAT-" (at {XIAO_BAT_PADS[1][1]:.2f} {XIAO_BAT_PADS[1][2] + 1.8:.2f}) (layer "F.Fab") (effects (font (size 0.6 0.6) (thickness 0.1))))'
     return f'''(footprint "XIAO_ESP32C3_SMD" (version 20221018) (generator pebble_gen)
   (layer "F.Cu")
-  (descr "Seeed XIAO ESP32C3 surface-mounted by its castellated pads, USB-C toward -X. PLACEHOLDER: verify against Seeed official footprint. Keep copper away from the XIAO's bottom-side BAT/test pads")
+  (descr "Seeed XIAO ESP32C3 surface-mounted by its castellated pads, USB-C toward -X. PLACEHOLDER: verify against Seeed official footprint. Pads 15/16 = plated holes under the bottom-side BAT+/BAT- pads (PLACEHOLDER position), filled with solder from the back. Keep other copper away from the XIAO's bottom-side test pads")
   (attr smd)
   (fp_text reference "REF**" (at 0 -10.6) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
   (fp_text value "XIAO_ESP32C3_SMD" (at 0 10.6) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
@@ -297,12 +311,13 @@ def build():
     s.lib("pebble:XIAO_ESP32C3", custom_text)
 
     # ---- U1 XIAO
-    s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_SMD", ref_at=(0, -11.43), val_at=(0, 11.43))
+    s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_SMD", ref_at=(0, -11.43), val_at=(0, 16.51))
     u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "UWB_CS", "5": "SDA", "6": "SCL", "7": "NC",
-          "8": "UWB_IRQ", "9": "UWB_SCK", "10": "UWB_MISO", "11": "UWB_MOSI", "12": "+3V3", "13": "GND", "14": "NC"}
+          "8": "UWB_IRQ", "9": "UWB_SCK", "10": "UWB_MISO", "11": "UWB_MOSI", "12": "+3V3", "13": "GND", "14": "NC",
+          "15": "VBAT_SW", "16": "GND"}
     for n, net in u1.items():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
-    s.text("U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to UWB board:\nUWB_CS has a 10k pull-up on the UWB board so D9 stays high at boot", 48.26, 82.55)
+    s.text("U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to UWB board:\nUWB_CS has a 10k pull-up on the UWB board so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back. Charging works only when SW1 is ON", 48.26, 93.98)
 
     # ---- J1 MAX30102 module (black board, 7 pins)
     s.place("Connector_Generic:Conn_01x07", "J1", "MAX30102_module", 142.24, 55.88,
@@ -355,11 +370,6 @@ def build():
     s.connect("SW1", "1", "VBAT_SW", stub=5.08)
     s.connect("SW1", "3", "NC")
     s.text("SW1: mounted in top shell next to USB-C,\nwired to these 3 pads (pin 3 unused)", 45.72, 142.24)
-    s.place("Connector_Generic:Conn_01x02", "J4", "XIAO_BAT_pads", 101.6, 152.4,
-            fp="Connector_PinHeader_1.27mm:PinHeader_1x02_P1.27mm_Vertical")
-    s.connect("J4", "1", "VBAT_SW", stub=5.08)
-    s.connect("J4", "2", "GND", stub=5.08)
-    s.text("J4: wires to XIAO back-side BAT+ / BAT- pads\nCharging works only when SW1 is ON", 86.36, 162.56)
 
     s.place("Device:R", "R4", "220k", 30.48, 172.72, fp=FP_R)
     s.connect("R4", "1", "VBAT_SW")
