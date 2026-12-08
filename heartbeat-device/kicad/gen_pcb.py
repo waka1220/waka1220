@@ -168,7 +168,6 @@ def main_board():
     pts = [(TRAY_A * math.cos(-t0 + 2 * t0 * i / n), TRAY_B * math.sin(-t0 + 2 * t0 * i / n)) for i in range(n + 1)]
     pts = [(round(x, 3), round(y, 3)) for x, y in pts]
     bd.poly(pts[::-1])
-    bd.slot(-21.0, -18.5, -12.6, -10.6)   # 電池の線を下から通す（J3 のすぐ横）
     bd.slot(22.0, 25.5, -3.0, 3.0)        # LRA の線を下へ通す
 
     for i, (x, y) in enumerate(MAIN_POSTS):
@@ -183,19 +182,19 @@ def main_board():
     bd.fp("Resistor_SMD", "R_0603_1608Metric", "R4", "220k", -26, -12, 90)
     bd.fp("Resistor_SMD", "R_0603_1608Metric", "R5", "220k", -24, -12, 90)
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C4", "100n", -22, -12, 90)
-    bd.fp("Connector_PinHeader_1.27mm", "PinHeader_1x03_P1.27mm_Vertical", "SW1", "to_switch", -17, 12, 90)
-    bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x07_P2.54mm_Vertical", "J1", "MAX30102_wires", -18, 18, 90)
+    bd.fp("Connector_PinHeader_1.27mm", "PinHeader_1x03_P1.27mm_Vertical", "SW1", "to_switch", -17, 17.5, 90)
+    bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x07_P2.54mm_Vertical", "J1", "MAX30102_wires", -7.8, 7.62, 0)    # 真下（底面）のセンサーのピン列の上
     bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x04_P2.54mm_Vertical", "J6", "OLED_wires", -8.4, -18, 90)
-    bd.fp("Connector_JST", "JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical", "J3", "LiPo", -16.5, -15.3, 0)
+    bd.fp("Connector_JST", "JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical", "J3", "LiPo", -14, -17.8, 0)        # 電池は XIAO の上。-y の端から線が出る
     bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x05_P2.54mm_Vertical", "J5", "Adafruit_DRV2605L", -3.1, 5.08, 0)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical", "J7", "UWB_socket", SOCK_X0, SOCK_Y, 90)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical", "J8", "UWB_socket", SOCK_X0, -SOCK_Y, 90)
 
     bd.text("Heartbeat Pebble v0", 4, 20.5, 1.2)
-    bd.text("BAT", -15.5, -19.6, 0.8)
+    bd.text("BAT", -18.4, -17.8, 0.8)
     bd.text("LRA", 27.3, 0, 0.8, 90)
     bd.text("UWB", 9, 14.3, 0.8)
-    bd.text("SENSOR", -10, 20.3, 0.8)
+    bd.text("SENSOR", -7.8, 9.9, 0.8)
     bd.text("OLED", -5.2, -20.3, 0.8)
     bd.text("DRV2605L", 8, 0, 1.0, layer=pcbnew.F_Fab)
     bd.rect(-4.6, 21.2, -8.9, 8.9)                        # Adafruit DRV2605L モジュールの位置

@@ -107,40 +107,36 @@ def wire_routes(gm, mt):
     pad = {(p["ref"], p["num"]): p for p in gm["pads"]}
     w = {"wire_red": [], "wire_black": [], "wire_sig": [], "wire_lra": []}
 
-    # J1 → MAX30102（上シェルの枠の中、下面 z=21.3 のピン列 x=-8.9）。枠の下端 z=20.5 より下を通してから立ち上げる
-    sx, sz = -8.9, pb.INNER_TOP_Z - pb.SENSOR["h"]
-    used = [n for n in "1234567" if pad[("J1", n)]["net"]]
-    for lvl, n in enumerate(used):
+    # J1 → MAX30102。センサーは基板の真下（底面のポケット）で部品面を下に向けている。
+    # ピン列が J1 の真下に来るので、線は基板の裏からまっすぐ下ろすだけ
+    s_top = pb.SENS_FLOOR + pb.SENSOR["h"]
+    for n in "1234567":
         p = pad[("J1", n)]
-        y_s, z = 7.62 - 2.54 * (int(n) - 1), 17.2 + 0.6 * lvl
-        w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_s, z),
-                                        (sx, y_s, z), (sx, y_s, sz)])
+        if p["net"]:
+            w[wire_color(p["net"])].append([(p["x"], p["y"], MAIN_Z0), (p["x"], p["y"], s_top)])
 
-    # J6 → OLED（画面モジュール裏、x=-4.4 のピン列 GND VCC SCL SDA）
+    # J6 → OLED（画面モジュール裏、x=-4.4 のピン列 GND VCC SCL SDA）。電池（上面 z=17）の上を越える
     dz_ = pb.parts["display"].val().BoundingBox().zmin
     for k in range(4):
         p = pad[("J6", str(k + 1))]
-        y_o, z = -3.81 + 2.54 * k, 14.4 + 0.7 * k
+        y_o, z = -3.81 + 2.54 * k, 17.6 + 0.7 * k
         w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_o, z),
                                         (-4.4, y_o, z), (-4.4, y_o, dz_)])
 
-    # SW1 → スライドスイッチ（上シェルの受け台、背面 x=-29.3。1 = VBAT_SW、2 = 共通 = VBAT_RAW）
+    # SW1 → スライドスイッチ（上シェルの受け台、背面 x=-29.3。1 = VBAT_SW、2 = 共通 = VBAT_RAW）。電池の上を越える
     sw = pb.parts["switch"].val().BoundingBox()
     sw_x, sw_z = sw.xmax, (sw.zmin + sw.zmax) / 2
     for lvl, (n, y_t) in enumerate((("1", -1.5), ("2", 0.0))):
         p = pad[("SW1", n)]
-        z = 15.6 + 0.6 * lvl
+        z = 17.6 + 0.7 * lvl
         w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_t, z),
                                         (sw_x + 1.0, y_t, z), (sw_x + 1.0, y_t, sw_z), (sw_x, y_t, sw_z)])
 
-    # 電池 → J3。電池の端（x=-21）から出て、電池の横を回り、基板の穴から上へ
-    b0 = pb.BATT_POS[0]
-    j3p, j3g = pad[("J3", "1")], pad[("J3", "2")]
+    # 電池 → J3。電池（XIAO の上）の -y の端から出て、すぐ横の J3 に上から刺さる
+    by = -pb.BATT["l"] / 2
     jt = mt + 6.0                                          # JST の上面（ここにプラグが刺さる）
-    for key, yb, zb, xs, zt, j in (("wire_red", -7.0, 4.9, -20.4, 15.0, j3p), ("wire_black", -8.5, 4.0, -19.2, 15.8, j3g)):
-        w[key].append([(b0, yb, zb), (b0 - 1.0 + (0.4 if key == "wire_black" else 0), yb, zb),
-                       (b0 - 1.0 + (0.4 if key == "wire_black" else 0), -11.6, zb), (xs, -11.6, zb),
-                       (xs, -11.6, zt), (xs, j["y"], zt), (j["x"], j["y"], zt), (j["x"], j["y"], jt)])
+    for key, j, z in (("wire_red", pad[("J3", "1")], 15.6), ("wire_black", pad[("J3", "2")], 14.9)):
+        w[key].append([(j["x"], by, z), (j["x"], j["y"], z), (j["x"], j["y"], jt)])
 
     # DRV2605L の + / - 端子 → LRA（基板の穴から下へ）
     for y in (1.5, -1.5):
@@ -199,7 +195,7 @@ def build():
             pins.append(box(p["x"] - 0.32, p["x"] + 0.32, p["y"] - 0.32, p["y"] + 0.32, mt + 1.0, ut + 1.2))
     for p in gm["pads"]:
         if p["ref"] == "J5":
-            # 真下が電池（すき間 0.5 mm）なので、裏に出たピンは 0.3 mm 以下に切りそろえる
+            # 裏に出たピンは 0.3 mm 以下に切りそろえる（下シェルの床・センサー枠に当てない）
             dpins.append(box(p["x"] - 0.32, p["x"] + 0.32, p["y"] - 0.32, p["y"] + 0.32, MAIN_Z0 - 0.3, dz + 2.2))
     g["uwb_pins"] = union(pins)
     g["drv_pins"] = union(dpins)

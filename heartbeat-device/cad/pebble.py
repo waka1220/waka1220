@@ -25,10 +25,13 @@ PROFILE = [(0.0, 0.70), (2.0, 0.86), (5.0, 0.95), (9.0, 0.995), (14.0, 1.0),
 INNER_TOP_Z = 24.5           # 内側天井の高さ（親指くぼみ部の肉厚を確保）
 TOP_FILLET = 2.0             # 上面のふちの丸み
 
-# 上面のレイアウト（A 案）: USB 側（手前）に親指くぼみ + 心拍センサー、奥に画面
-SENS_X = -15.6               # 親指くぼみ・PPG 窓・センサーの中心
+# 上面: USB 側（手前）に親指くぼみ、奥に画面
+DIMPLE_X = -15.6             # 親指くぼみの中心
 DIMPLE_R, DIMPLE_DEPTH = 30.0, 2.5
-WIN_X, WIN_Y = 7.0, 4.5      # MAX3010x の LED/PD が覗く窓
+# 底面（手のひらに当たる面）: 心拍センサーと LRA。どちらも肌に押し当てる
+SENS_X = -14.5               # 心拍センサーと PPG 窓の中心（底面の平らな部分の中）
+SENS_FLOOR = 1.2             # センサー直下の床を薄くして肌に近づける（LRA と同じ）
+WIN_X, WIN_Y = 7.0, 4.5      # MAX3010x の LED/PD が覗く窓（y 方向, x 方向）
 
 # 0.96" I2C OLED (SSD1306, 128x64) モジュール。寸法は一般的な 4 ピン品。実物を測って更新
 DISP_X = 8.0                 # モジュール中心
@@ -58,11 +61,13 @@ SW_RECESS = (6.0, 3.6, 0.6)                # 爪をかけるための外側の�
 DRV = dict(l=25.8, w=17.8, h=4.6)          # Adafruit DRV2605L Haptic Motor Controller (#2305, STEMMA QT 版)
 DRV_POS = (-4.6, 8.0)                      # モーター端子側を +x（LRA 側）に向ける
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
-BATT_POS = (-21.0, 2.5)
+# 底面をセンサーに譲ったので、電池は XIAO の上に両面フォームテープで載せる。長辺を y 方向、線は -y の端から出す
+BATT_X = (-25.2, -25.2 + BATT["w"])        # x 範囲
+BATT_Z0 = 13.0                             # XIAO の上面（12.5）+ フォームテープ 0.5
 LRA_D, LRA_H = 10.0, 4.0                   # Vybronics VG1040003D
 LRA_X = 16.5
 LRA_FLOOR = 1.2                            # LRA 直下の床を薄くして振動を伝える
-SENSOR = dict(l=16.0, w=21.0, h=3.2)       # 黒い MAX30102 モジュール（ピンヘッダなし・部品面を上に、21 mm 辺を横向き）
+SENSOR = dict(l=16.0, w=21.0, h=3.2)       # 黒い MAX30102 モジュール（ピンヘッダなし・部品面を下＝肌側に、21 mm 辺を横向き）
                                            # 基板 1.6 + 部品 1.6。実測したら更新
 TRAY_Z, TRAY_T = 7.0, 1.0                  # 中板（XIAO と DRV を載せる）
 
@@ -132,11 +137,11 @@ xiao_pocket = box(-X_FLAT + END_WALL, XIAO_POS[0] + 8.0, -XIAO["w"] / 2 - 0.3, X
 shell = shell.cut(xiao_pocket)
 
 # 親指くぼみ（球で削る）
-dimple = cq.Workplane("XY").sphere(DIMPLE_R).translate((SENS_X, 0, H - DIMPLE_DEPTH + DIMPLE_R))
+dimple = cq.Workplane("XY").sphere(DIMPLE_R).translate((DIMPLE_X, 0, H - DIMPLE_DEPTH + DIMPLE_R))
 shell = shell.cut(dimple)
 
-# PPG 窓
-shell = shell.cut(box(SENS_X - WIN_Y / 2, SENS_X + WIN_Y / 2, -WIN_X / 2, WIN_X / 2, INNER_TOP_Z - 1, H + 1)
+# PPG 窓（底面）
+shell = shell.cut(box(SENS_X - WIN_Y / 2, SENS_X + WIN_Y / 2, -WIN_X / 2, WIN_X / 2, -1, SENS_FLOOR + 0.5)
                   .edges("|Z").fillet(1.0))
 
 # 画面: 内側からモジュールの逃げを掘り、天板を DISP_SKIN だけ残して表示エリアの窓を開ける
@@ -185,16 +190,18 @@ ring = (cq.Workplane("XY").workplane(offset=WALL - 0.5).center(LRA_X, 0)
         .circle(LRA_D / 2 + 1.4).circle(LRA_D / 2 + 0.2).extrude(2.5))
 bottom = bottom.cut(pocket_cut).union(ring)
 
+# --- 下シェル: 心拍センサーのポケット（床を薄く + 位置決め枠）。部品面を下にして窓に押し当てる
+sens_cut = box(SENS_X - SENSOR["l"] / 2 - 0.2, SENS_X + SENSOR["l"] / 2 + 0.2, -SENSOR["w"] / 2 - 0.2, SENSOR["w"] / 2 + 0.2,
+               SENS_FLOOR, WALL + 0.1)
+sens_fr = (cq.Workplane("XY").workplane(offset=WALL - 0.5).center(SENS_X, 0)
+           .rect(SENSOR["l"] + 2.4, SENSOR["w"] + 2.4).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(2.3))
+bottom = bottom.cut(sens_cut).union(sens_fr)
+
 # --- 下シェル: 中板を受けるポスト
 post_pts = [(-10, 13.5), (-10, -13.5), (8, 16.5), (8, -16.5)]   # メイン基板の M2 穴と同じ位置
 for px, py in post_pts:
     bottom = bottom.union(cq.Workplane("XY").workplane(offset=WALL - 0.5)
                           .center(px, py).circle(2.0).extrude(TRAY_Z - WALL + 0.5))
-
-# --- 上シェル: センサーモジュール保持枠
-fr = (cq.Workplane("XY").workplane(offset=INNER_TOP_Z - 4.0).center(SENS_X, 0)
-      .rect(SENSOR["l"] + 2.4, SENSOR["w"] + 2.4).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(4.5))
-top = top.union(fr)
 
 # --- 上シェル: スイッチの受け台（床 + 左右の壁。スライドの力を左右の壁で受ける）
 x_in = -X_FLAT + END_WALL
@@ -232,7 +239,7 @@ parts = {
     "xiao":    box(XIAO_POS[0], XIAO_POS[0] + XIAO["l"], -XIAO["w"] / 2, XIAO["w"] / 2, xz, xz + XIAO["h"])
                .union(box(XIAO_POS[0] - USB_OVERHANG, XIAO_POS[0] + 7.5, -4.5, 4.5, xz + 1.0, xz + 1.0 + 3.2)),
     "drv2605": box(DRV_POS[0], DRV_POS[0] + DRV["l"], -DRV["w"] / 2, DRV["w"] / 2, DRV_POS[1], DRV_POS[1] + DRV["h"]),
-    "battery": box(BATT_POS[0], BATT_POS[0] + BATT["l"], -BATT["w"] / 2, BATT["w"] / 2, BATT_POS[1], BATT_POS[1] + BATT["h"]),
+    "battery": box(BATT_X[0], BATT_X[1], -BATT["l"] / 2, BATT["l"] / 2, BATT_Z0, BATT_Z0 + BATT["h"]),
     "lra":     cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(LRA_X, 0).circle(LRA_D / 2).extrude(LRA_H),
     "switch":  box(-X_FLAT + END_WALL, -X_FLAT + END_WALL + SW_BODY[1], -SW_BODY[0] / 2, SW_BODY[0] / 2,
                    SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
@@ -253,7 +260,7 @@ parts = {
     "uwb_antenna": box(UWB_X0 + UWB_MOD["l"] - UWB_ANT, UWB_X0 + UWB_MOD["l"], -UWB_MOD["w"] / 2, UWB_MOD["w"] / 2,
                        uwb_z0 + UWB_PCB_T, uwb_z0 + UWB_PCB_T + UWB_MOD["h"]),
     "sensor":  box(SENS_X - SENSOR["l"] / 2, SENS_X + SENSOR["l"] / 2, -SENSOR["w"] / 2, SENSOR["w"] / 2,
-                   INNER_TOP_Z - SENSOR["h"], INNER_TOP_Z),
+                   SENS_FLOOR, SENS_FLOOR + SENSOR["h"]),
 }
 
 printed = {"shell_top": top, "shell_bottom": bottom, "tray": tray}
