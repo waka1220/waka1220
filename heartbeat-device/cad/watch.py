@@ -18,10 +18,14 @@ import cadquery as cq
 # ============================================================
 # PARAMETERS
 # ============================================================
-OUT_X, OUT_Y, OUT_R = 43.6, 45.6, 11.0    # 外形（バンド方向, 腕方向, 上から見た角の丸み）。両端はバンドの溝のため平らに切る
-# 横から見た形: 高さごとの断面の倍率。上面と裏はすぼめ、真ん中は少しふくらませて、石のような丸みにする
-PROFILE = [(0.0, 0.94), (0.8, 0.975), (2.0, 0.995), (4.5, 1.01), (10.0, 1.015), (14.3, 1.0),
-           (16.5, 0.99), (17.5, 0.96), (18.3, 0.92), (19.0, 0.87)]
+OUT_X = 43.6                              # バンド方向の長さ（両端はバンドの溝のため平らに切る）
+# 上から見た形: 超楕円 |x/A|^N + |y/B|^N = 1。バンドを止めない側（±Y の側面）は弧を描いてふくらむ
+SE_A, SE_B, SE_N = 30.0, 25.0, 2.5
+# 横から見た形: 高さごとの倍率 (z, X 方向, Y 方向)。±Y の側面は真ん中をふくらませ、上へ向かって大きくすぼめる。
+# 裏の近くは心拍センサーのポケットが角まで来るのですぼめられない
+PROFILE = [(0.0, 0.94, 0.985), (0.8, 0.975, 0.99), (2.0, 0.995, 1.0), (4.5, 1.01, 1.025), (9.0, 1.015, 1.04),
+           (13.0, 1.01, 1.025), (16.5, 0.99, 0.985), (17.5, 0.96, 0.95), (18.3, 0.92, 0.9), (19.0, 0.87, 0.84)]
+OUT_Y = 2 * SE_B * max(p[2] for p in PROFILE)
 H = 19.0                                  # 裏ぶたの面 → 上面
 IN_X, IN_Y, IN_R = 34.0, 42.0, 2.5        # 内側の空間
 FLOOR = 1.6                               # 裏ぶたの厚み
@@ -103,28 +107,19 @@ big = 200
 # ============================================================
 # 外形と内側
 # ============================================================
-def rr_wire(hx, hy, r, z, n_arc=9, n_side=4):
-    """角丸長方形の断面（同じ点数のスプライン）"""
+def se_wire(A, B, z, n_pts=96):
+    """超楕円の断面（スプライン）"""
     import math
     pts = []
-    corners = [(hx - r, hy - r, 0), (-hx + r, hy - r, 90), (-hx + r, -hy + r, 180), (hx - r, -hy + r, 270)]
-    for i, (cx, cy, a0) in enumerate(corners):
-        for k in range(n_arc):
-            a = math.radians(a0 + 90 * k / n_arc)
-            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-        nx, ny, _ = corners[(i + 1) % 4]
-        a = math.radians(a0 + 90)
-        p0 = (cx + r * math.cos(a), cy + r * math.sin(a))
-        p1 = (nx + r * math.cos(a), ny + r * math.sin(a))
-        for k in range(n_side):
-            t = k / n_side
-            pts.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t))
+    for i in range(n_pts):
+        t = 2 * math.pi * i / n_pts
+        c, si = math.cos(t), math.sin(t)
+        pts.append((A * math.copysign(abs(c) ** (2 / SE_N), c), B * math.copysign(abs(si) ** (2 / SE_N), si)))
     e = cq.Edge.makeSpline([cq.Vector(x, y, z) for x, y in pts], periodic=True)
     return cq.Wire.assembleEdges([e])
 
 
-outer = cq.Workplane("XY").add(cq.Solid.makeLoft([rr_wire((OUT_X / 2 + 3.0) * k, OUT_Y / 2 * k, OUT_R * k, z)
-                                                  for z, k in PROFILE], False))
+outer = cq.Workplane("XY").add(cq.Solid.makeLoft([se_wire(SE_A * kx, SE_B * ky, z) for z, kx, ky in PROFILE], False))
 X_END = OUT_X / 2
 outer = outer.intersect(box(-X_END, X_END, -big, big, -big, big))
 # 裏の台座（センサーの下）
