@@ -10,6 +10,7 @@ Z = 0 が裏ぶたの面（手首側）。センサーの台座だけ Z < 0 に�
   - 心拍センサーのチップを裏の台座の面と同じ高さまで出して、肌に直接当てる
   - 画面（OLED）を 90° 回して、長い辺をバンドの方向に向けた
   - 電池は裏ぶたの上（メイン基板の下）、XIAO と DWM3000 はメイン基板の上。UWB の子基板はやめて DWM3000 をメイン基板に直付け
+  - USB-C は +X の端面（バンドの溝の上）。上下の分割はほぼ真ん中
 寸法のうち「要実測」は手元の実物を測って書き換える。
 """
 from pathlib import Path
@@ -18,23 +19,23 @@ import cadquery as cq
 # ============================================================
 # PARAMETERS
 # ============================================================
-OUT_X = 43.6                              # バンド方向の長さ（両端はバンドの溝のため平らに切る）
+OUT_X = 45.6                              # バンド方向の長さ（両端はバンドの溝のため平らに切る）
 # 上から見た形: 超楕円 |x/A|^N + |y/B|^N = 1。バンドを止めない側（±Y の側面）は弧を描いてふくらむ
-SE_A, SE_B, SE_N = 30.0, 25.0, 2.5
+SE_A, SE_B, SE_N = 30.0, 25.3, 2.5
 # 横から見た形: 高さごとの倍率 (z, X 方向, Y 方向)。±Y の側面は真ん中をふくらませ、上へ向かって大きくすぼめる。
 # 裏の近くは心拍センサーのポケットが角まで来るのですぼめられない
 PROFILE = [(0.0, 0.94, 0.985), (0.8, 0.975, 0.99), (2.0, 0.995, 1.0), (4.5, 1.01, 1.025), (9.0, 1.015, 1.04),
-           (13.0, 1.01, 1.025), (16.5, 0.99, 0.985), (17.5, 0.96, 0.95), (18.3, 0.92, 0.9), (19.0, 0.87, 0.84)]
+           (13.0, 1.01, 1.025), (16.5, 0.99, 0.99), (17.5, 0.96, 0.95), (18.3, 0.92, 0.9), (19.0, 0.87, 0.84)]
 OUT_Y = 2 * SE_B * max(p[2] for p in PROFILE)
 H = 19.0                                  # 裏ぶたの面 → 上面
-IN_X, IN_Y, IN_R = 34.0, 42.0, 2.5        # 内側の空間
+IN_X, IN_Y, IN_R = 36.0, 42.0, 2.5        # 内側の空間
 FLOOR = 1.6                               # 裏ぶたの厚み
 INNER_TOP_Z = 16.5                        # 天井の高さ（= OLED 基板の上面）
-SPLIT_Z = 14.3                            # 上下の分割高さ（USB-C の座ぐりより上）
+SPLIT_Z = 9.4                             # 上下の分割高さ（ほぼ真ん中。USB-C の穴は上下にまたがる）
 LIP_H, LIP_T, LIP_GAP = 1.8, 1.2, 0.2     # はめ合いリップ
 
 # --- Apple Watch バンドのスライド溝（44/45/49 mm 用のバンド）。断面は T 字。要実測（試し刷り用の小片も出力する）
-SLOT_ZC = 7.0                             # 溝の中心の高さ
+SLOT_ZC = 3.8                             # 溝の中心の高さ（裏に近づけて、バンドが手首の近くから出るように）
 SLOT_NECK = (1.0, 3.0)                    # 入口 (奥行き x, 高さ z)
 SLOT_IN = (2.4, 4.4)                      # 中の広い部分 (奥行き x, 高さ z)
 SLOT_DETENT = (1.8, 0.8)                  # バンドのロックピンが落ちる穴 (直径, 深さ)。溝の奥の真ん中
@@ -43,8 +44,8 @@ END_WALL = OUT_X / 2 - IN_X / 2           # 両端の壁の厚み（溝 3.4 + �
 # --- メイン基板（KiCad で外形を作り直す）
 MB_Z0, MB_T = 6.8, 1.0
 MB_TOP = MB_Z0 + MB_T
-POSTS = [(-12.0, -1.8), (12.0, -1.8)]     # M2 ねじの支柱（電池の列とセンサーの列の間）
-POST_R, POST_PILOT, POST_PILOT_DEPTH = 2.0, 1.6, 4.5
+POSTS = [(-16.8, 10.0), (16.8, 10.0)]     # M2 ねじの支柱（電池の両わき、両端の壁に付ける）
+POST_R, POST_PILOT, POST_PILOT_DEPTH = 1.6, 1.6, 4.5
 
 # --- 裏ぶたの上（メイン基板の下）: +Y 側に電池、-Y 側に心拍センサーと LRA
 BATT = dict(l=30.0, w=20.0, h=4.0)        # LiPo 402030（200 mAh 前後）。長辺を X 方向。厚さ 5 mm まで入る
@@ -61,14 +62,15 @@ LRA_D, LRA_H, LRA_FLOOR = 10.0, 4.0, 1.0
 LRA_C = (10.9, -12.2)
 
 # --- メイン基板の上
-XIAO = dict(l=21.0, w=17.8, h=4.5)        # 長辺を Y、USB-C を -Y の壁へ
-XIAO_CX = -6.0                            # 内側の角の丸みに当たらない位置
+XIAO = dict(l=21.0, w=17.8, h=4.5)        # 長辺を X、USB-C を +X の端面（バンドの溝の上）へ
+XIAO_X1 = IN_X / 2 - 0.1                  # USB-C 側の基板の端
+XIAO_CY = -10.1                           # 内側の角の丸みに当たらない位置
 USB_OVERHANG = 0.8
 USB_HOLE = (9.8, 4.0)
-USB_CB = (12.6, 7.2, 0.8)
+USB_CB = (12.6, 6.8)                      # プラグ根元が入る座ぐり (幅, 高さ)。下の溝との間に 1 mm 残す
 DWM = dict(l=23.0, w=13.0, h=2.9)         # DWM3000 をメイン基板に直付け。長辺を Y、アンテナ側 10 mm を -Y へ
 DWM_ANT = 10.0
-DWM_X0, DWM_Y0 = 3.4, -19.6               # -X 端, -Y 端（アンテナの先）
+DWM_X0, DWM_Y0 = -17.6, -19.6             # -X 端, -Y 端（アンテナの先）
 J6_H = 5.0                                # 画面用の低背ピンソケット（1x4, 2.54 mm）
 J3 = dict(x=-10.0, y=8.0, l=6.0, w=4.5, h=6.0)   # 電池コネクタ JST PH（縦型）
 SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、+Y の壁ぎわ
@@ -144,19 +146,20 @@ shell = shell.cut(disp_win)
 shell = shell.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(0.8).extrude(2.0 + 0.5).translate((0, 0, INNER_TOP_Z - 0.5)))
 
 # ============================================================
-# USB-C（-Y の壁）と電源スイッチ（+Y の壁）
+# USB-C（+X の端面、バンドの溝の上）と電源スイッチ（+Y の側面）
 # ============================================================
 usb_zc = MB_TOP + 1.0 + 1.6
-usb_hole = box(XIAO_CX - USB_HOLE[0] / 2, XIAO_CX + USB_HOLE[0] / 2, -OUT_Y / 2 - 1, -IN_Y / 2 + 0.5,
-               usb_zc - USB_HOLE[1] / 2, usb_zc + USB_HOLE[1] / 2).edges("|Y").fillet(1.5)
-usb_cb = box(XIAO_CX - USB_CB[0] / 2, XIAO_CX + USB_CB[0] / 2, -OUT_Y / 2 - 3, -IN_Y / 2 - 0.8,   # 座ぐりはレセプタクルの手前まで
-             usb_zc - USB_CB[1] / 2, usb_zc + USB_CB[1] / 2).edges("|Y").fillet(2.5)
+usb_hole = box(IN_X / 2 - 0.5, OUT_X / 2 + 1, XIAO_CY - USB_HOLE[0] / 2, XIAO_CY + USB_HOLE[0] / 2,
+               usb_zc - USB_HOLE[1] / 2, usb_zc + USB_HOLE[1] / 2).edges("|X").fillet(1.5)
+usb_cb = box(IN_X / 2 + 0.8, OUT_X / 2 + 3, XIAO_CY - USB_CB[0] / 2, XIAO_CY + USB_CB[0] / 2,   # 座ぐりはレセプタクルの手前まで
+             usb_zc - USB_CB[1] / 2, usb_zc + USB_CB[1] / 2).edges("|X").fillet(2.5)
 shell = shell.cut(usb_hole).cut(usb_cb)
 
 SW_ZC = MB_TOP + SW_BODY[2] / 2
 SW_Y1 = IN_Y / 2 - 0.1                    # 本体のレバー側の面
 sw_slot_w = SW_ACT[0] + SW_TRAVEL + 0.6
-shell = shell.cut(box(SW_X - sw_slot_w / 2, SW_X + sw_slot_w / 2, IN_Y / 2 - 0.5, OUT_Y / 2 + 1, SW_ZC - 0.65, SW_ZC + 0.65))
+# レバーの通る溝は分割面まで開けておく（基板を上から入れられるように）。上はふたがふさぐ
+shell = shell.cut(box(SW_X - sw_slot_w / 2, SW_X + sw_slot_w / 2, IN_Y / 2 - 0.5, OUT_Y / 2 + 1, SW_ZC - 0.65, SPLIT_Z))
 shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, IN_Y / 2 + 1.0, OUT_Y / 2 + 3,
                       SW_ZC - SW_RECESS[1] / 2, SW_ZC + SW_RECESS[1] / 2).edges("|Y").fillet(1.5))
 
@@ -179,8 +182,17 @@ for sx in (1, -1):
 bottom = shell.intersect(box(-big, big, -big, big, -big, SPLIT_Z))
 top = shell.cut(box(-big, big, -big, big, -big, SPLIT_Z))
 
-lip = (rrect(IN_X, IN_Y, IN_R, SPLIT_Z - 0.5, SPLIT_Z + LIP_H, grow=-LIP_GAP)
-       .cut(rrect(IN_X, IN_Y, IN_R, SPLIT_Z - 1, SPLIT_Z + LIP_H + 1, grow=-LIP_GAP - LIP_T)))
+# リップ: 壁の内側に立ち上げて、ふたの内壁に差し込む。下は壁につなげる。中の部品に当たるところは切り欠く
+lip = (rrect(IN_X, IN_Y, IN_R, SPLIT_Z, SPLIT_Z + LIP_H, grow=-LIP_GAP)
+       .union(rrect(IN_X, IN_Y, IN_R, SPLIT_Z - 1.0, SPLIT_Z, grow=0.6))
+       .cut(rrect(IN_X, IN_Y, IN_R, SPLIT_Z - 2, SPLIT_Z + LIP_H + 1, grow=-LIP_GAP - LIP_T)))
+xx0 = XIAO_X1 - XIAO["l"]
+lip_keepout = [box(xx0 - 0.3, XIAO_X1 + 1.5, XIAO_CY - XIAO["w"] / 2 - 0.3, XIAO_CY + XIAO["w"] / 2 + 0.3, MB_TOP - 0.1, 30),
+               box(DWM_X0 - 1.5, DWM_X0 + DWM["w"] + 0.3, DWM_Y0 - 1.5, DWM_Y0 + DWM["l"] + 0.3, MB_TOP - 0.1, 30),
+               box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, IN_Y / 2 - SW_BODY[1] - 0.4, 50, MB_TOP - 0.1, 30)]
+for k in lip_keepout:
+    lip = lip.cut(k)
+lip = lip.cut(cq.Workplane("XY").pushPoints(POSTS).circle(2.2).extrude(30).translate((0, 0, MB_TOP - 0.1)))   # ねじの頭
 bottom = bottom.union(lip)
 
 # --- 下シェル: 心拍センサーのポケット（台座の中まで掘る）+ チップの窓
@@ -228,13 +240,13 @@ disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(1.
 xy0 = -IN_Y / 2 + 0.1
 ant_y1 = DWM_Y0 + DWM_ANT
 mainboard = (rrect(IN_X, IN_Y, IN_R, MB_Z0, MB_TOP, grow=-0.3)
-             .cut(box(DWM_X0 - 0.3, big, -big, ant_y1, MB_Z0 - 1, MB_TOP + 1))          # アンテナの下は切り欠く
+             .cut(box(-big, DWM_X0 + DWM["w"] + 0.3, -big, ant_y1, MB_Z0 - 1, MB_TOP + 1))   # アンテナの下は切り欠く
              .cut(cq.Workplane("XY").pushPoints(POSTS).circle(1.1).extrude(5).translate((0, 0, MB_Z0 - 1))))
 hdr_y = DISP_Y + DISP_PCB[1] / 2 - 1.3          # OLED ピン列の中心
 parts = {
     "mainboard": mainboard,
-    "xiao": box(XIAO_CX - XIAO["w"] / 2, XIAO_CX + XIAO["w"] / 2, xy0, xy0 + XIAO["l"], MB_TOP, MB_TOP + XIAO["h"])
-            .union(box(XIAO_CX - 4.5, XIAO_CX + 4.5, xy0 - USB_OVERHANG, xy0 + 7.5, MB_TOP + 1.0, MB_TOP + 1.0 + 3.2)),
+    "xiao": box(xx0, XIAO_X1, XIAO_CY - XIAO["w"] / 2, XIAO_CY + XIAO["w"] / 2, MB_TOP, MB_TOP + XIAO["h"])
+            .union(box(XIAO_X1 - 7.5, XIAO_X1 + USB_OVERHANG, XIAO_CY - 4.5, XIAO_CY + 4.5, MB_TOP + 1.0, MB_TOP + 1.0 + 3.2)),
     "uwb": box(DWM_X0, DWM_X0 + DWM["w"], ant_y1, DWM_Y0 + DWM["l"], MB_TOP, MB_TOP + DWM["h"]),
     "uwb_antenna": box(DWM_X0, DWM_X0 + DWM["w"], DWM_Y0, ant_y1, MB_TOP, MB_TOP + DWM["h"]),
     "oled_socket": box(-5.08 - 1.27, 5.08 + 1.27, hdr_y - 1.25, hdr_y + 1.25, MB_TOP, MB_TOP + J6_H),
@@ -260,7 +272,7 @@ parts = {
 printed = {"shell_top": top, "shell_bottom": bottom, "disp_holder": disp_holder}
 
 # バンドの溝の試し刷り片（端の壁だけを切り出したもの）
-slot_test = bottom.intersect(box(OUT_X / 2 - END_WALL - 0.5, big, -14, 14, -big, SPLIT_Z))
+slot_test = bottom.intersect(box(-big, -OUT_X / 2 + END_WALL + 0.5, -14, 14, -big, SPLIT_Z))   # USB-C のない -X 端
 
 
 def vol(a, b):
