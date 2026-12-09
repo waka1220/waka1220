@@ -154,7 +154,8 @@ class Board:
                         xs.append(cx)
                         ys.append(cy)
             if xs:
-                bodies.append(dict(ref=ref, value=f.GetValue(), fp=str(f.GetFPID().GetLibItemName()),
+                cx, cy = cad(f.GetPosition())
+                bodies.append(dict(ref=ref, value=f.GetValue(), fp=str(f.GetFPID().GetLibItemName()), cx=cx, cy=cy,
                                    x0=min(xs), x1=max(xs), y0=min(ys), y1=max(ys), angle=f.GetOrientationDegrees(),
                                    back=f.IsFlipped()))
         return dict(outline=self.outline, cutouts=self.cutouts, holes=self.holes, pads=pads, bodies=bodies, thickness=BOARD_T)
@@ -238,7 +239,100 @@ def uwb_board():
     return bd
 
 
+# ------------------------------------------------------------------
+# 腕時計型（cad/watch.py と同じ座標: X = バンドの方向、USB-C は +X の端面、Y = 腕に沿う方向）
+W_HX, W_HY, W_R = 17.7, 20.7, 2.2            # 基板の外形: ケースの内側 36×42（角 R2.5）より 0.3 小さく
+W_POSTS = [(-7.6, 1.5), (13.0, 1.2)]          # 下シェルの支柱に M2×5 で留める。+X 側（UWB アンテナのそば）は樹脂ねじ
+W_XIAO = (7.4, -10.1)                         # XIAO の中心（USB-C を +X へ）
+W_DWM_C = (6.4, 10.4)                         # DWM3000 の外形の中心（23×13、長辺 X、アンテナを +X へ）
+W_SW = (-10.9, 18.55)                         # 電源スイッチ（上面）。レバーを +Y の側面へ
+W_J6 = (-12.6, 0.0)                           # OLED 用 SMD ソケット（OLED のピン列の真下、Y に並ぶ）
+W_J1 = (-12.0, 12.6)                          # センサーからの線 5 本のパッド（裏、X に並ぶ）
+W_BAT = (-13.8, -10.6)                        # 電池の線のパッド
+W_WIRE_NOTCH = (-15.5, -12.6, -8.6)           # 電池の線を通す切り欠き（x, y0, y1）。-X の辺
+W_U2 = (1.2, 8.5)                             # DRV2605L（裏）。LRA のすぐ横、センサーの上
+W_LRA_PADS = (6.0, 13.0)                      # J5（裏）。LRA（中心 10.9, 12.2、φ10）のふち
+
+
+def arc(cx, cy, r, a0, a1, n=6):
+    return [(round(cx + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), 3),
+             round(cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n)), 3)) for k in range(n + 1)]
+
+
+def watch_board():
+    d = HERE / "watch"
+    nets = netmap(d / "watch.kicad_sch")
+    bd = Board(d / "watch.kicad_pcb", nets)
+    bd.b.GetDesignSettings().m_CopperEdgeClearance = pcbnew.FromMM(0.3)     # 基板メーカーの標準（JLCPCB など）に合わせる
+    mylib = HERE / "pebble.pretty"
+
+    # DWM3000 を先に置いて、アンテナのキープアウトから角の切り欠きを決める
+    u3 = bd.fp("RF_Module", "DWM1000", "U3", "DWM3000", 0, 0, -90)
+    bb = [b for b in bd.geometry()["bodies"] if b["ref"] == "U3"][0]
+    u3.SetPosition(P(W_DWM_C[0] - (bb["x0"] + bb["x1"]) / 2, W_DWM_C[1] - (bb["y0"] + bb["y1"]) / 2))
+    ko = []
+    for z in u3.Zones():
+        for i in range(z.GetNumCorners()):
+            ko.append(cad(z.GetCornerPosition(i)))
+    kx0 = min(x for x, _ in ko)
+    pad_x1 = max(cad(p.GetPosition())[0] + pcbnew.ToMM(p.GetBoundingBox().GetWidth()) / 2 for p in u3.Pads())
+    # アンテナ（モジュールの +X 側 10 mm）の下は基板なし。X はパッドから 0.5 mm、Y はモジュールのふちから 0.3 mm
+    notch_x = round(max(kx0 - 0.3, pad_x1 + 0.5), 2)
+    notch_y = round(W_DWM_C[1] - 6.5 - 0.3, 2)
+
+    X, Y, r = W_HX, W_HY, W_R
+    wx, wy0, wy1 = W_WIRE_NOTCH
+    pts = arc(-X + r, -Y + r, r, 180, 270) + arc(X - r, -Y + r, r, 270, 360)
+    pts += [(X, notch_y), (notch_x, notch_y), (notch_x, Y)]
+    pts += arc(-X + r, Y - r, r, 90, 180)
+    pts += [(-X, wy1), (wx, wy1), (wx, wy0), (-X, wy0)]
+    bd.poly(pts)
+    for i, (x, y) in enumerate(W_POSTS):
+        bd.hole(f"H{i + 1}", x, y)
+
+    bd.fp("pebble", "XIAO_ESP32C3_SMD", "U1", "XIAO_ESP32C3", *W_XIAO, 180, libdir=mylib)
+    bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical_SMD_Pin1Left", "J6", "OLED_socket", *W_J6, 0)
+    bd.fp("pebble", "Wire_Pads_1x05_P2.0mm_SMD", "J1", "MAX30102_wires", *W_J1, libdir=mylib, back=True)
+    bd.fp("Button_Switch_SMD", "SW_SPDT_PCM12", "SW1", "C&K_PCM12", *W_SW, 180)
+    bd.fp("pebble", "BAT_Pads_SMD", "J3", "LiPo", *W_BAT, libdir=mylib)
+    # 抵抗・コンデンサ（上面）
+    for i, ref in enumerate(["R1", "R2", "R3"]):
+        bd.fp("Resistor_SMD", "R_0603_1608Metric", ref, "4.7k", -14.6 + 1.6 * i, 7.6, 90)
+    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R4", "220k", -10.0, -16.0, 90)
+    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R5", "220k", -8.0, -16.0, 90)
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C4", "100n", -6.0, -16.0, 90)
+    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R6", "10k", -9.8, 7.6, 90)            # UWB_CS プルアップ
+    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C5", "10u", -7.6, 11.4, 90)          # DWM3000 の VDD のそば
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C6", "100n", -7.6, 14.6, 90)
+    # ハプティクドライバと LRA のパッド（裏）
+    bd.fp("Package_SO", "VSSOP-10_3x3mm_P0.5mm", "U2", "DRV2605L", *W_U2, back=True)
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C7", "1u", W_U2[0], W_U2[1] + 3.4, 0, back=True)
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C8", "1u", W_U2[0], W_U2[1] - 3.4, 0, back=True)
+    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C9", "10u", W_U2[0] - 4.6, W_U2[1], 90, back=True)
+    bd.fp("pebble", "LRA_Pads_SMD", "J5", "LRA", *W_LRA_PADS, 180, libdir=mylib, back=True)
+
+    bd.text("Heartbeat v1", -10.0, -19.0, 1.0)
+    bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90)
+    bd.text("SENSOR", W_J1[0], W_J1[1] + 2.2, 0.8, layer=pcbnew.B_SilkS)
+    bd.text("OLED", W_J6[0] + 3.7, W_J6[1], 0.8, 90)
+    bd.text("HAPTIC", W_U2[0] - 1.0, W_U2[1] - 5.8, 0.8, layer=pcbnew.B_SilkS)
+    bd.rect(notch_x, X + 0.3, notch_y, Y, layer=pcbnew.Dwgs_User)          # UWB アンテナの下（基板なし）
+    bd.save()
+    g = bd.geometry()
+    g["antenna_notch"] = [notch_x, notch_y]
+    return g
+
+
 if __name__ == "__main__":
+    import sys
+    if "--watch" in sys.argv:
+        g = watch_board()
+        (HERE / "out").mkdir(exist_ok=True)
+        (HERE / "out" / "watch_pcb_geometry.json").write_text(json.dumps(g, indent=1))
+        print("watch pads", len(g["pads"]), "bodies", len(g["bodies"]), "notch", g["antenna_notch"])
+        for b in g["bodies"]:
+            print(f"  {b['ref']:4s} x {b['x0']:6.2f}..{b['x1']:6.2f}  y {b['y0']:6.2f}..{b['y1']:6.2f}  {'back' if b['back'] else 'top'}")
+        sys.exit()
     geo = {"main": main_board().geometry(), "uwb": uwb_board().geometry()}
     (HERE / "out").mkdir(exist_ok=True)
     (HERE / "out" / "pcb_geometry.json").write_text(json.dumps(geo, indent=1))

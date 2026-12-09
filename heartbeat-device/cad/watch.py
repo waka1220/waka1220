@@ -44,7 +44,9 @@ END_WALL = OUT_X / 2 - IN_X / 2           # 両端の壁の厚み（溝 3.4 + �
 # --- メイン基板（KiCad で外形を作り直す）
 MB_Z0, MB_T = 6.8, 1.0
 MB_TOP = MB_Z0 + MB_T
-POSTS = [(-8.0, 1.8), (16.8, 1.8)]        # M2 ねじの支柱（電池の列とセンサーの列の間）
+POSTS = [(-7.6, 1.5), (13.0, 1.2)]        # M2 ねじの支柱（電池の列とセンサーの列の間）。+X 側は UWB アンテナのそばなので樹脂ねじ
+WIRE_NOTCH = (-15.5, -12.6, -8.6)         # 電池の線を通す基板の切り欠き（x, y0, y1）と、そこだけ受けを切る
+ANT_NOTCH = (8.2, 3.6)                    # UWB アンテナの下の基板の切り欠き（ここから +X・+Y の角は基板なし）
 POST_R, POST_PILOT, POST_PILOT_DEPTH = 1.6, 1.6, 4.5
 
 # --- 裏ぶたの上（メイン基板の下）: +Y 側に電池、-Y 側に心拍センサーと LRA
@@ -72,11 +74,11 @@ DWM = dict(l=23.0, w=13.0, h=2.9)         # DWM3000 をメイン基板に直付�
 DWM_ANT = 10.0
 DWM_X0, DWM_Y0 = -5.1, 3.9                # -X 端, -Y 端
 J6_H = 5.0                                # 画面用の低背ピンソケット（1x4, 2.54 mm）
-J3 = dict(x=-10.0, y=15.0, l=6.0, w=4.5, h=6.0)   # 電池コネクタ JST PH（縦型）
+J3 = dict(x=-13.8, y=-10.6, l=2.0, w=4.6, h=0.6)  # 電池の線のはんだ付けパッド（コネクタは使わない。はんだの盛りまで）
 SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、+Y の壁ぎわ
 SW_ACT, SW_TRAVEL = (1.3, 1.55), 1.5
-SW_X = 6.0
-SW_RECESS = (9.0, 4.0)                    # 指先でレバーに届くくぼみ (幅, 高さ)。奥は壁の内側 1 mm まで
+SW_X = -10.9
+SW_RECESS = (9.0, 4.0)                    # 指先でレバーに届くくぼみ (幅, 高さ)。奥は壁の内側 0.5 mm まで
 
 # --- 画面 0.96" OLED（ガラスの長辺が Y = 腕の方向で横長に見える。ピン列は -X 側）
 DISP_PCB = (27.8, 27.3, 1.2)              # 基板 (x, y, 厚み)
@@ -156,11 +158,11 @@ usb_cb = box(IN_X / 2 + 0.8, OUT_X / 2 + 3, XIAO_CY - USB_CB[0] / 2, XIAO_CY + U
 shell = shell.cut(usb_hole).cut(usb_cb)
 
 SW_ZC = MB_TOP + SW_BODY[2] / 2
-SW_Y1 = IN_Y / 2 - 0.1                    # 本体のレバー側の面
+SW_Y1 = IN_Y / 2 - 0.85                   # 本体のレバー側の面（基板のパッドが基板の端から 0.3 mm 内側に入る位置）
 sw_slot_w = SW_ACT[0] + SW_TRAVEL + 0.6
 # レバーの通る溝は分割面まで開けておく（基板を上から入れられるように）。上はふたがふさぐ
 shell = shell.cut(box(SW_X - sw_slot_w / 2, SW_X + sw_slot_w / 2, IN_Y / 2 - 0.5, OUT_Y / 2 + 1, SW_ZC - 0.65, SPLIT_Z))
-shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, IN_Y / 2 + 1.0, OUT_Y / 2 + 3,
+shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, IN_Y / 2 + 0.5, OUT_Y / 2 + 3,
                       SW_ZC - SW_RECESS[1] / 2, SW_ZC + SW_RECESS[1] / 2).edges("|Y").fillet(1.5))
 
 # ============================================================
@@ -189,7 +191,7 @@ lip = (rrect(IN_X, IN_Y, IN_R, SPLIT_Z, SPLIT_Z + LIP_H, grow=-LIP_GAP)
 xx0 = XIAO_X1 - XIAO["l"]
 lip_keepout = [box(xx0 - 0.3, XIAO_X1 + 1.5, XIAO_CY - XIAO["w"] / 2 - 0.3, XIAO_CY + XIAO["w"] / 2 + 0.3, MB_TOP - 0.1, 30),
                box(DWM_X0 - 0.3, DWM_X0 + DWM["l"] + 1.5, DWM_Y0 - 0.3, DWM_Y0 + DWM["w"] + 0.3, MB_TOP - 0.1, 30),
-               box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, IN_Y / 2 - SW_BODY[1] - 0.4, 50, MB_TOP - 0.1, 30)]
+               box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, SW_Y1 - SW_BODY[1] - 0.4, 50, MB_TOP - 0.1, 30)]
 for k in lip_keepout:
     lip = lip.cut(k)
 lip = lip.cut(cq.Workplane("XY").pushPoints(POSTS).circle(2.2).extrude(30).translate((0, 0, MB_TOP - 0.1)))   # ねじの頭
@@ -214,6 +216,7 @@ for px, py in POSTS:
 ledge = (box(-IN_X / 2 - 0.5, -IN_X / 2 + 1.0, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z0 - 1.0, MB_Z0)
          .union(box(IN_X / 2 - 1.0, IN_X / 2 + 0.5, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z0 - 1.0, MB_Z0))
          .union(box(-IN_X / 2 + 1, IN_X / 2 - 1, IN_Y / 2 - 1.0, IN_Y / 2 + 0.5, MB_Z0 - 1.0, MB_Z0)))
+ledge = ledge.cut(box(-IN_X / 2 - 1, WIRE_NOTCH[0], WIRE_NOTCH[1], WIRE_NOTCH[2], 0, 20))   # 電池の線の通り道
 bottom = bottom.union(ledge)
 
 # ============================================================
@@ -243,7 +246,8 @@ disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(1.
 xy0 = -IN_Y / 2 + 0.1
 ant_x0 = DWM_X0 + DWM["l"] - DWM_ANT
 mainboard = (rrect(IN_X, IN_Y, IN_R, MB_Z0, MB_TOP, grow=-0.3)
-             .cut(box(ant_x0 - 0.3, big, DWM_Y0 - 0.3, DWM_Y0 + DWM["w"] + 0.3, MB_Z0 - 1, MB_TOP + 1))   # アンテナの下は切り欠く
+             .cut(box(ANT_NOTCH[0], big, ANT_NOTCH[1], big, MB_Z0 - 1, MB_TOP + 1))   # アンテナの下は切り欠く（kicad/gen_pcb.py と同じ）
+             .cut(box(-big, WIRE_NOTCH[0], WIRE_NOTCH[1], WIRE_NOTCH[2], MB_Z0 - 1, MB_TOP + 1))   # 電池の線を通す
              .cut(cq.Workplane("XY").pushPoints(POSTS).circle(1.1).extrude(5).translate((0, 0, MB_Z0 - 1))))
 parts = {
     "mainboard": mainboard,
@@ -251,7 +255,7 @@ parts = {
             .union(box(XIAO_X1 - 7.5, XIAO_X1 + USB_OVERHANG, XIAO_CY - 4.5, XIAO_CY + 4.5, MB_TOP + 1.0, MB_TOP + 1.0 + 3.2)),
     "uwb": box(DWM_X0, ant_x0, DWM_Y0, DWM_Y0 + DWM["w"], MB_TOP, MB_TOP + DWM["h"]),
     "uwb_antenna": box(ant_x0, DWM_X0 + DWM["l"], DWM_Y0, DWM_Y0 + DWM["w"], MB_TOP, MB_TOP + DWM["h"]),
-    "oled_socket": box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08 - 1.27, DISP_Y + 5.08 + 1.27, MB_TOP, MB_TOP + J6_H),
+    "oled_socket": box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08, DISP_Y + 5.08, MB_TOP, MB_TOP + J6_H),
     "batt_conn": box(J3["x"] - J3["l"] / 2, J3["x"] + J3["l"] / 2, J3["y"] - J3["w"] / 2, J3["y"] + J3["w"] / 2, MB_TOP, MB_TOP + J3["h"]),
     "switch": box(SW_X - SW_BODY[0] / 2, SW_X + SW_BODY[0] / 2, SW_Y1 - SW_BODY[1], SW_Y1, SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
               .union(box(SW_X - SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_X + SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_Y1 - 0.01, SW_Y1 + SW_ACT[1],
@@ -269,7 +273,7 @@ parts = {
                .union(box(hdr_x + 2.0, dx - 1.6, dy0 + 1.6, dy1 - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))
                .union(box(g_cx - DISP_GLASS[0] / 2, g_cx + DISP_GLASS[0] / 2, g_cy - DISP_GLASS[1] / 2, g_cy + DISP_GLASS[1] / 2,
                           INNER_TOP_Z, g_top - 0.01))
-               .union(box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08 - 1.27, DISP_Y + 5.08 + 1.27, DISP_PCB_BOT - DISP_HDR, DISP_PCB_BOT)),
+               .union(box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08, DISP_Y + 5.08, DISP_PCB_BOT - DISP_HDR, DISP_PCB_BOT)),
 }
 printed = {"shell_top": top, "shell_bottom": bottom, "disp_holder": disp_holder}
 

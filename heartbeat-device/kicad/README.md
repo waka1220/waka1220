@@ -1,4 +1,32 @@
-# 心拍ペブル v0 — KiCad プロジェクト
+# 心拍ペブル — KiCad プロジェクト
+
+## 腕時計型 v1: `watch/watch.kicad_pro`（いまの版）
+
+メイン基板 1 枚。DWM3000 を直付けにして UWB 子基板をやめた。ライブラリは親フォルダの `pebble.kicad_sym` / `pebble.pretty` を共有する。
+
+```
+python gen_kicad.py         # 回路図（watch/watch.kicad_sch と、前の版の pebble / uwb）
+python gen_pcb.py --watch   # 基板（watch/watch.kicad_pcb）→ out/watch_pcb_geometry.json
+cd ../cad && python watch_pcb3d.py   # 基板の 3D と、ケース（watch.py）との干渉チェック
+```
+
+- 外形 35.4×41.4 mm（ケースの内側より 0.3 mm 小さい角 R2.2 の四角）、板厚 1.0 mm。座標は `cad/watch.py` と同じ（KiCad 上では (100 + x, 100 − y) mm）。
+  X = バンドの方向（USB-C は +X の端面）、Y = 腕に沿う方向。
+- **UWB アンテナの下は基板なし**: DWM3000 のアンテナ側 10 mm（+X）の下と、その先の角（x ≥ 8.2, y ≥ 3.6）を切り欠いた。
+- **電池の上（-Y 側の列）は裏に何も出さない**: 基板と断熱フォームの間は 0.2 mm。画面用ソケット J6 は SMD（`PinSocket_1x04_P2.54mm_Vertical_SMD_Pin1Left`、低背 5 mm 品）にした。
+  XIAO の BAT+ / BAT−（U1 15/16）のスルーホールのはんだだけは裏に来るので、平らに仕上げる。
+- 裏（センサー・LRA の上）: DRV2605L（U2）と C7–C9、LRA のパッド J5、センサーの線のパッド J1（5 本: VIN SCL SDA INT GND、2.0 mm ピッチ）。
+- 上面: XIAO（U1）、DWM3000（U3）と R6・C5・C6、J6、電源スイッチ SW1（レバーを +Y の側面へ）、電池のパッド J3、R1–R5・C4。
+- **電池はコネクタなし**: プラグを切って、線を -X の辺の切り欠きから上げ、J3 の +（赤）/ −（黒）にはんだ付けする。
+- ねじ穴 H1 (-7.6, 1.5)、H2 (13.0, 1.2)。H2 は UWB アンテナのそばなので樹脂ねじにする。
+- 配線はまだ（ラッツネストだけ）。
+
+DRC（KiCad 7 の pcbnew で確認）で残るのは次だけ。どれも分かっていて置いている:
+- H1・H2 のコートヤードが J6 / DWM3000 / XIAO のコートヤードに重なる（ねじ頭 φ3.8 と実際のパッドの間は 0.5 mm ある）
+- H2 が DWM3000 のフットプリントのキープアウトの中（穴は銅なし・樹脂ねじ）
+- シルクのはみ出し・重なり、R/C の記号の文字が 0.6 mm（見た目だけ）
+
+## 石型 v0（前の版）: `pebble.kicad_pro` + `uwb/`
 
 `pebble.kicad_pro` を KiCad で開く（KiCad 7 形式。8 / 9 で開くと自動で変換される）。
 

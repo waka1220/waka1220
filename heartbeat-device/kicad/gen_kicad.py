@@ -160,6 +160,41 @@ def xiao_smd_footprint_text():
 '''
 
 
+def bat_pads_footprint_text():
+    """電池の線（+ / −）を直接はんだ付けするパッド。腕時計型ではコネクタを使わない"""
+    return '''(footprint "BAT_Pads_SMD" (version 20221018) (generator pebble_gen)
+  (layer "F.Cu")
+  (descr "Two solder pads for the LiPo leads (cut off the JST plug). Pad 1 = BAT+ (red), pad 2 = BAT- (black)")
+  (attr smd)
+  (fp_text reference "REF**" (at 0 -3.2) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_text value "BAT_Pads_SMD" (at 0 3.2) (layer "F.Fab") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_text user "+" (at 2.0 -1.5) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.18))))
+  (fp_text user "-" (at 2.0 1.5) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.18))))
+  (fp_rect (start -1.4 -2.8) (end 1.4 2.8) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))
+  (pad "1" smd rect (at 0 -1.5) (size 2.0 1.6) (layers "F.Cu" "F.Paste" "F.Mask"))
+  (pad "2" smd rect (at 0 1.5) (size 2.0 1.6) (layers "F.Cu" "F.Paste" "F.Mask"))
+)
+'''
+
+
+def wire_pads_footprint_text(n=5, pitch=2.0):
+    """線を直接はんだ付けするパッドの列（センサーからの 5 本）。基板の裏に置く"""
+    pads = "\n".join(f'  (pad "{i + 1}" smd {"rect" if i == 0 else "roundrect (roundrect_rratio 0.25)"} (at {(i - (n - 1) / 2) * pitch:.2f} 0) (size 1.4 2.0) (layers "F.Cu" "F.Paste" "F.Mask"))'
+                      for i in range(n))
+    w = (n - 1) * pitch / 2 + 1.0
+    return f'''(footprint "Wire_Pads_1x{n:02d}_P{pitch:.1f}mm_SMD" (version 20221018) (generator pebble_gen)
+  (layer "F.Cu")
+  (descr "{n} solder pads for wires, {pitch} mm pitch. Pad 1 is square")
+  (attr smd)
+  (fp_text reference "REF**" (at 0 -2.2) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_text value "Wire_Pads" (at 0 2.2) (layer "F.Fab") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_rect (start {-w:.2f} -1.25) (end {w:.2f} 1.25) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))
+  (fp_rect (start {-w + 0.2:.2f} -1.0) (end {w - 0.2:.2f} 1.0) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))
+{pads}
+)
+'''
+
+
 def lra_pads_footprint_text():
     """LRA の 2 本の線をはんだ付けするパッド。基板の裏（LRA のすぐ横）に置く。極性なし"""
     return '''(footprint "LRA_Pads_SMD" (version 20221018) (generator pebble_gen)
@@ -293,15 +328,15 @@ class Sch:
     def junction(self, x, y):
         self.items.append(f'  (junction (at {x:.2f} {y:.2f}) (diameter 0) (color 0 0 0 0) (uuid {uid()}))')
 
-    def save(self, path, title, comment="XIAO ESP32C3 + MAX30102 module + DRV2605L + OLED + LRA"):
+    def save(self, path, title, comment="XIAO ESP32C3 + MAX30102 module + DRV2605L + OLED + LRA", paper="A4", rev="v0"):
         libs = "\n".join(t for t, _ in self.libs.values())
         out = f'''(kicad_sch (version 20230121) (generator pebble_gen)
   (uuid {ROOT_UUID})
-  (paper "A4")
+  (paper "{paper}")
   (title_block
     (title "{title}")
     (date "2026-12-03")
-    (rev "v0")
+    (rev "{rev}")
     (comment 1 "{comment}")
   )
   (lib_symbols
@@ -431,19 +466,19 @@ def build():
     return s, custom_text
 
 
-def build_uwb():
-    s = Sch()
+def add_dwm(s, x=101.6, y=88.9, note_x=63.5, note_y=139.7, antenna_note="Point it toward the pebble tip (away from display, battery, LRA)."):
+    """DWM3000 (U3) と、そのまわりの配線・注記"""
     t = (KICAD_SYM / "RF_Module.kicad_sym").read_text()
     blk = extract_block(t, t.index('(symbol "DWM1000"')).replace('"DWM1000', '"DWM3000')
     s.lib("RF_Module:DWM3000", "(kicad_symbol_lib\n" + blk + "\n)")
-    s.place("RF_Module:DWM3000", "U3", "DWM3000", 101.6, 88.9, fp="RF_Module:DWM1000",
+    s.place("RF_Module:DWM3000", "U3", "DWM3000", x, y, fp="RF_Module:DWM1000",
             ref_at=(-17.78, -30.48), val_at=(10.16, -30.48))
     # 3.3 V: pins 5, 6, 7 tied together
     ends = []
     for n in ("5", "6", "7"):
-        x, y, dx, dy = s.pin_pos("U3", n)
-        s.wire(x, y, x, y - 2.54)
-        ends.append((x, y - 2.54))
+        px, py, dx, dy = s.pin_pos("U3", n)
+        s.wire(px, py, px, py - 2.54)
+        ends.append((px, py - 2.54))
     (x5, yy), (x6, _), (x7, _) = ends
     s.wire(x7, yy, x6, yy)
     s.wire(x6, yy, x5, yy)
@@ -457,10 +492,14 @@ def build_uwb():
     s.connect("U3", "2", "GND", stub=5.08)     # WAKEUP unused -> GND
     for n in ("1", "3", "4", "9", "10", "11", "12", "13", "14", "15"):
         s.connect("U3", n, "NC")
-    s.text("WAKEUP tied low (unused). RSTn left open: use SPI soft reset.\nGPIO0-7, EXTON unused.\nDWM3000 is pin-compatible with DWM1000 (same land pattern).\nVerify against the Qorvo DWM3000 datasheet before ordering.", 63.5, 139.7)
-    s.text("ANTENNA: keep the antenna end (~10 mm) hanging past the board edge.\nNo copper, traces or parts under / around it on any layer.\nPoint it toward the pebble tip (away from display, battery, LRA).", 63.5, 154.94)
-    s.text("Channel: use ch9 (~8 GHz) only in Japan, indoor use only. ch5 is not allowed.", 63.5, 167.64)
+    s.text("WAKEUP tied low (unused). RSTn left open: use SPI soft reset.\nGPIO0-7, EXTON unused.\nDWM3000 is pin-compatible with DWM1000 (same land pattern).\nVerify against the Qorvo DWM3000 datasheet before ordering.", note_x, note_y)
+    s.text("ANTENNA: keep the antenna end (~10 mm) hanging past the board edge.\nNo copper, traces or parts under / around it on any layer.\n" + antenna_note, note_x, note_y + 15.24)
+    s.text("Channel: use ch9 (~8 GHz) only in Japan, indoor use only. ch5 is not allowed.", note_x, note_y + 27.94)
 
+
+def build_uwb():
+    s = Sch()
+    add_dwm(s)
     for ref, y, pins in [("P1", 71.12, {"1": "+3V3", "2": "GND", "3": "UWB_SCK", "4": "UWB_MISO"}),
                          ("P2", 96.52, {"1": "UWB_MOSI", "2": "UWB_CS", "3": "UWB_IRQ", "4": "GND"})]:
         s.place("Connector_Generic:Conn_01x04", ref, "to_main_J7" if ref == "P1" else "to_main_J8", 165.1, y,
@@ -487,6 +526,138 @@ def build_uwb():
     return s
 
 
+def build_watch():
+    """腕時計型のメイン基板（1 枚）。UWB 子基板をやめて DWM3000 を直付けにした版"""
+    s = Sch()
+    custom_text = "(kicad_symbol_lib (version 20220914) (generator pebble_gen)\n" + xiao_symbol_text() + "\n)\n"
+    s.lib("pebble:XIAO_ESP32C3", custom_text)
+
+    # ---- U1 XIAO（USB-C をケースの端面へ）
+    s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_SMD", ref_at=(0, -11.43), val_at=(0, 16.51))
+    u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "UWB_CS", "5": "SDA", "6": "SCL", "7": "NC",
+          "8": "UWB_IRQ", "9": "UWB_SCK", "10": "UWB_MISO", "11": "UWB_MOSI", "12": "+3V3", "13": "GND", "14": "NC",
+          "15": "VBAT_SW", "16": "GND"}
+    for n, net in u1.items():
+        s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
+    s.text("U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to DWM3000:\nR6 pulls UWB_CS high so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known", 48.26, 93.98)
+
+    # ---- J1 MAX30102 module: 5 wires from the sensor (on the case back) up to the board
+    s.place("Connector_Generic:Conn_01x05", "J1", "MAX30102_wires", 142.24, 55.88,
+            fp="pebble:Wire_Pads_1x05_P2.0mm_SMD")
+    j1 = {"1": "+3V3", "2": "SCL", "3": "SDA", "4": "PPG_INT", "5": "GND"}
+    for n, net in j1.items():
+        s.connect("J1", n, net, stub=10.16 if n == "1" else 5.08)
+    s.text("J1: 5 solder pads on the board's BACK (no header). Module pins VIN SCL SDA INT GND\n(IRD / RD unused). Sensor sits on the case back right under the board:\nsolder the wires to J1 first, then lay the sensor into its pocket.\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 76.2)
+
+    # ---- U2 DRV2605L (board back, above the LRA) + J5 LRA pads (back)
+    s.place("Driver_Haptic:DRV2605LDGS", "U2", "DRV2605L", 152.4, 116.84, fp="Package_SO:VSSOP-10_3x3mm_P0.5mm",
+            ref_at=(5.08, -11.43), val_at=(5.08, 11.43))
+    s.connect("U2", "3", "SDA", stub=5.08)
+    s.connect("U2", "2", "SCL", stub=5.08)
+    s.connect("U2", "4", "GND", stub=5.08)
+    s.connect("U2", "5", "+3V3", stub=10.16)
+    s.connect("U2", "8", "GND", stub=5.08)
+    vx, vy, _, _ = s.pin_pos("U2", "6")
+    wx, wy, _, _ = s.pin_pos("U2", "10")
+    s.wire(wx, wy, wx, wy - 2.54)
+    s.wire(wx, wy - 2.54, wx, wy - 5.08)
+    s.power("+3V3", wx, wy - 5.08, 0, -1)
+    s.wire(vx, vy, vx, vy - 2.54)
+    s.wire(vx, vy - 2.54, wx, wy - 2.54)
+    s.junction(wx, wy - 2.54)
+    s.connect("U2", "1", "DRV_REG", stub=5.08)
+    s.place("Connector_Generic:Conn_01x02", "J5", "LRA_VG1040003D", 180.34, 111.76, fp="pebble:LRA_Pads_SMD")
+    for pin_u, pin_j, net in (("7", "1", "LRA+"), ("9", "2", "LRA-")):
+        ux, uy, _, _ = s.pin_pos("U2", pin_u)
+        jx, jy, _, _ = s.pin_pos("J5", pin_j)
+        s.wire(ux, uy, jx, jy)
+        s.label(net, ux + 2.54, uy, 1, 0)
+    for ref, val, x, fp, n1 in (("C7", "1u", 165.1, FP_C, "DRV_REG"), ("C8", "1u", 177.8, FP_C, "+3V3"),
+                                ("C9", "10u", 190.5, "Capacitor_SMD:C_0805_2012Metric", "+3V3")):
+        s.place("Device:C", ref, val, x, 139.7, fp=fp)
+        s.connect(ref, "1", n1, stub=2.54)
+        s.connect(ref, "2", "GND", stub=2.54)
+    s.text("U2: DRV2605L on the board's BACK, above the LRA, I2C 0x5A.\nEN tied high: standby via the MODE register. IN/TRIG unused.\n"
+           "C7 = REG bypass, C8/C9 = VDD bypass, all close to U2 (back).\nJ5 = two pads on the BACK next to the LRA:\n"
+           "solder the LRA VG1040003D leads there (polarity free).\nRun auto-calibration once: LRA mode, 2.5 Vrms, 170 Hz", 127.0, 163.83)
+
+    # ---- J6 0.96" I2C OLED (SSD1306, 0x3C): low-profile SMD socket
+    s.place("Connector_Generic:Conn_01x04", "J6", "OLED_socket", 205.74, 55.88,
+            fp="Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical_SMD_Pin1Left")
+    j6 = {"1": "GND", "2": "+3V3", "3": "SCL", "4": "SDA"}
+    for n, net in j6.items():
+        s.connect("J6", n, net, stub=10.16 if n == "2" else 5.08)
+    s.text("J6: low-profile (5 mm) SMD 1x4 socket right under the\nOLED pins (no pins through the board: the battery is below).\nOLED pins cut to ~4 mm. Order GND VCC SCL SDA\n(some boards: VCC GND ... check silkscreen and swap nets!)", 190.5, 74.93)
+
+    # ---- U3 DWM3000 soldered on the main board
+    add_dwm(s, 299.72, 78.74, 254.0, 129.54,
+            "Its antenna sits in the board's corner cut-out at the USB-C end (above the LRA).")
+    s.place("Device:R", "R6", "10k", 345.44, 132.08, fp=FP_R)
+    s.connect("R6", "1", "+3V3")
+    s.connect("R6", "2", "UWB_CS")
+    s.place("Device:C", "C5", "10u", 358.14, 132.08, fp="Capacitor_SMD:C_0805_2012Metric")
+    s.connect("C5", "1", "+3V3")
+    s.connect("C5", "2", "GND")
+    s.place("Device:C", "C6", "100n", 370.84, 132.08, fp=FP_C)
+    s.connect("C6", "1", "+3V3")
+    s.connect("C6", "2", "GND")
+    s.text("R6: CS pull-up (keeps XIAO D9/MISO quiet at boot)\nC5/C6: next to DWM3000 VDD3V3", 345.44, 147.32)
+
+    # ---- I2C / INT pull-ups
+    for i, (ref, net) in enumerate([("R1", "SDA"), ("R2", "SCL"), ("R3", "PPG_INT")]):
+        x = 40.64 + i * 10.16
+        s.place("Device:R", ref, "4.7k", x, 111.76, fp=FP_R)
+        s.connect(ref, "1", "+3V3")
+        s.connect(ref, "2", net)
+
+    # ---- Power: battery pads, switch, divider
+    s.place("Connector_Generic:Conn_01x02", "J3", "LiPo_200mAh", 30.48, 152.4, fp="pebble:BAT_Pads_SMD")
+    s.connect("J3", "1", "VBAT_RAW", stub=5.08)
+    s.connect("J3", "2", "GND", stub=5.08)
+    s.place("Switch:SW_SPDT", "SW1", "C&K_PCM12", 58.42, 152.4, fp="Button_Switch_SMD:SW_SPDT_PCM12")
+    s.connect("SW1", "2", "VBAT_RAW", stub=5.08)
+    s.connect("SW1", "1", "VBAT_SW", stub=5.08)
+    s.connect("SW1", "3", "NC")
+    s.text("J3: solder pads for the LiPo leads (cut off the JST plug).\nLeads come up through the notch in the board edge.\nSW1: top side at the board edge, lever toward the case side wall (pin 3 unused)", 45.72, 139.7)
+
+    s.place("Device:R", "R4", "220k", 30.48, 172.72, fp=FP_R)
+    s.connect("R4", "1", "VBAT_SW")
+    s.connect("R4", "2", "VBAT_SENSE")
+    s.place("Device:R", "R5", "220k", 48.26, 172.72, fp=FP_R)
+    s.connect("R5", "1", "VBAT_SENSE")
+    s.connect("R5", "2", "GND")
+    s.place("Device:C", "C4", "100n", 66.04, 172.72, fp=FP_C)
+    s.connect("C4", "1", "VBAT_SENSE")
+    s.connect("C4", "2", "GND")
+    s.text("VBAT_SENSE = VBAT / 2\n(XIAO D1 = A1 / GPIO3)", 78.74, 173.99)
+
+    s.pwr_flag(210.82, 152.4)
+    s.wire(210.82, 152.4, 210.82, 157.48)
+    s.power("GND", 210.82, 157.48, 0, 1)
+    s.text("Heartbeat Pebble v1 watch  -  one main board, nets connect by label name", 25.4, 25.4, size=2.0)
+    return s
+
+
+def write_watch():
+    """kicad/watch/: 腕時計型のメイン基板。ライブラリは親フォルダの pebble.kicad_sym / pebble.pretty を共有する"""
+    global PROJECT, ROOT_UUID
+    saved = PROJECT, ROOT_UUID
+    PROJECT, ROOT_UUID = "watch", str(uuid.uuid5(uuid.NAMESPACE_URL, "pebble-watch-root"))
+    d = HERE / "watch"
+    d.mkdir(exist_ok=True)
+    sch = build_watch()
+    sch.save(d / "watch.kicad_sch", "Heartbeat Pebble v1 (watch)",
+             "XIAO ESP32C3 + DWM3000 + DRV2605L + OLED socket + MAX30102 wires", paper="A3", rev="v1")
+    (d / "sym-lib-table").write_text(
+        '(sym_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/../pebble.kicad_sym")(options "")(descr "Heartbeat pebble custom symbols"))\n)\n')
+    (d / "fp-lib-table").write_text(
+        '(fp_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/../pebble.pretty")(options "")(descr "Heartbeat pebble custom footprints"))\n)\n')
+    pro = {"meta": {"filename": "watch.kicad_pro", "version": 1},
+           "sheets": [[ROOT_UUID, ""]], "boards": [], "libraries": {"pinned_footprint_libs": [], "pinned_symbol_libs": []}}
+    (d / "watch.kicad_pro").write_text(json.dumps(pro, indent=2))
+    PROJECT, ROOT_UUID = saved
+
+
 def write_uwb():
     global PROJECT, ROOT_UUID
     saved = PROJECT, ROOT_UUID
@@ -510,6 +681,8 @@ def write_project():
     (fpdir / "XIAO_ESP32C3_THT.kicad_mod").write_text(xiao_footprint_text())
     (fpdir / "XIAO_ESP32C3_SMD.kicad_mod").write_text(xiao_smd_footprint_text())
     (fpdir / "LRA_Pads_SMD.kicad_mod").write_text(lra_pads_footprint_text())
+    (fpdir / "BAT_Pads_SMD.kicad_mod").write_text(bat_pads_footprint_text())
+    (fpdir / "Wire_Pads_1x05_P2.0mm_SMD.kicad_mod").write_text(wire_pads_footprint_text())
     (HERE / "sym-lib-table").write_text(
         '(sym_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/pebble.kicad_sym")(options "")(descr "Heartbeat pebble custom symbols"))\n)\n')
     (HERE / "fp-lib-table").write_text(
@@ -518,6 +691,7 @@ def write_project():
            "sheets": [[ROOT_UUID, ""]], "boards": [], "libraries": {"pinned_footprint_libs": [], "pinned_symbol_libs": []}}
     (HERE / f"{PROJECT}.kicad_pro").write_text(json.dumps(pro, indent=2))
     write_uwb()
+    write_watch()
     print("written", HERE)
 
 
