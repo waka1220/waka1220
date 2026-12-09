@@ -681,7 +681,7 @@
     (pin "1" (uuid 040eae1c-202d-5bf8-aa8b-97535ee5e187))
     (instances (project "pebble" (path "/eac46203-0a7a-56fb-a090-d3eda6a8ffec" (reference "#PWR003") (unit 1))))
   )
-  (text "U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to UWB board:\nUWB_CS has a 10k pull-up on the UWB board so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back. Charging works only when SW1 is ON\nMOD: XIAO charger ISET resistor 2.7k -> 10k (~100mA = 0.5C of 200mAh)" (at 48.26 93.98 0)
+  (text "U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to UWB board:\nUWB_CS has a 10k pull-up on the UWB board so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back. Charging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known" (at 48.26 93.98 0)
     (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid 900aac09-8de4-5be4-b184-00580b654962))
   (symbol (lib_id "Connector_Generic:Conn_01x07") (at 142.24 55.88 0) (unit 1)
     (in_bom yes) (on_board yes) (dnp no) (fields_autoplaced)
