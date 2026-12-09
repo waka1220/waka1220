@@ -216,11 +216,14 @@ sens_fr = (cq.Workplane("XY").workplane(offset=WALL - 0.5).center(SENS_X, 0)
            .rect(SENSOR["l"] + 2.4, SENSOR["w"] + 2.4).rect(SENSOR["l"] + 0.4, SENSOR["w"] + 0.4).extrude(2.3))
 bottom = bottom.cut(sens_cut).union(sens_fr)
 
-# --- 下シェル: 中板を受けるポスト
+# --- 下シェル: メイン基板を受けるボス。M2×6 タッピングねじで上から留める（下穴 φ1.6、深さ 4.5）
 post_pts = [(-10, 13.5), (-10, -13.5), (8, 16.5), (8, -16.5)]   # メイン基板の M2 穴と同じ位置
+POST_R, POST_PILOT, POST_PILOT_DEPTH = 2.5, 1.6, 4.5
 for px, py in post_pts:
     bottom = bottom.union(cq.Workplane("XY").workplane(offset=WALL - 0.5)
-                          .center(px, py).circle(2.0).extrude(TRAY_Z - WALL + 0.5))
+                          .center(px, py).circle(POST_R).extrude(TRAY_Z - WALL + 0.5))
+    bottom = bottom.cut(cq.Workplane("XY").workplane(offset=TRAY_Z - POST_PILOT_DEPTH)
+                        .center(px, py).circle(POST_PILOT / 2).extrude(POST_PILOT_DEPTH + 0.1))
 
 # ============================================================
 # 中板（別パーツ）

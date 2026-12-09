@@ -216,6 +216,9 @@ def build():
         sp.append(cq.Workplane("XY").workplane(offset=mt).center(x, y).polygon(6, 3.6).circle(1.0).extrude(UWB_Z0 - mt))
         sp.append(cq.Workplane("XY").workplane(offset=ut).center(x, y).circle(1.9).extrude(1.2))
         sp.append(cq.Workplane("XY").workplane(offset=MAIN_Z0 - 1.2).center(x, y).circle(1.9).extrude(1.2))
+    # メイン基板を下シェルのボスに留める M2 ねじの頭（4 本）
+    for x, y in pb.post_pts:
+        sp.append(cq.Workplane("XY").workplane(offset=mt).center(x, y).circle(1.9).extrude(1.2))
     g["spacers"] = union(sp)
     return g
 
