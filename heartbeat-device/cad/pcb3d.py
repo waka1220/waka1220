@@ -221,7 +221,7 @@ COLORS = {
     "main_pcb": (0.08, 0.36, 0.22), "uwb_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30),
     "xiao": (0.12, 0.42, 0.27), "xiao_metal": (0.78, 0.79, 0.82), "drv": (0.17, 0.27, 0.62), "chips": (0.08, 0.08, 0.09),
     "resistors": (0.10, 0.10, 0.10), "capacitors": (0.72, 0.58, 0.38), "sockets": (0.10, 0.10, 0.11), "headers": (0.10, 0.10, 0.11), "uwb_pins": (0.86, 0.70, 0.30), "drv_pins": (0.86, 0.70, 0.30),
-    "jst": (0.93, 0.91, 0.84), "oled_header": (0.10, 0.10, 0.11), "oled_pins": (0.86, 0.70, 0.30), "sens_header": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
+    "jst": (0.93, 0.91, 0.84), "foam": (0.96, 0.88, 0.45), "oled_header": (0.10, 0.10, 0.11), "oled_pins": (0.86, 0.70, 0.30), "sens_header": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
     "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_sig": (0.95, 0.75, 0.10), "wire_lra": (0.25, 0.45, 0.85),
     "dwm_pcb": (0.15, 0.30, 0.25), "dwm_can": (0.80, 0.81, 0.84), "uwb_antenna": (0.90, 0.35, 0.30),
     "spacers": (0.70, 0.71, 0.74),
@@ -233,7 +233,7 @@ COLORS = {
 def check(g):
     print("== 基板 × ケース 干渉チェック (mm^3, 0 なら OK) ==")
     others = {"shell_top": pb.top, "shell_bottom": pb.bottom, "disp_holder": pb.disp_holder,
-              **{k: v for k, v in pb.parts.items() if k in ("battery", "lra", "display", "sensor", "switch")}}
+              **{k: v for k, v in pb.parts.items() if k in ("battery", "foam", "lra", "display", "sensor", "switch")}}
     ok = True
     for gn, gs in g.items():
         for on, os_ in others.items():
@@ -255,7 +255,7 @@ if __name__ == "__main__":
     for k, v in g.items():
         asm.add(v, name=k, color=cq.Color(*COLORS[k]))
     # 線の行き先と位置関係を見るための周辺部品。センサー・画面・スイッチは上シェルに付いている
-    for k in ("shell_top", "shell_bottom", "battery", "lra", "sensor", "display", "disp_holder", "switch"):
+    for k in ("shell_top", "shell_bottom", "battery", "foam", "lra", "sensor", "display", "disp_holder", "switch"):
         shape = {"shell_top": pb.top, "shell_bottom": pb.bottom, "disp_holder": pb.disp_holder}.get(k) or pb.parts[k]
         asm.add(shape, name=k, color=cq.Color(*COLORS[k]))
     asm.save(str(OUT / "pcb_assembly.glb"))

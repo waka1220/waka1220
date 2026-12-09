@@ -7,6 +7,7 @@
 
 寸法は下の PARAMETERS を書き換えるだけで調整できる（単位は mm）。
 座標: X = 長手方向, Y = 幅方向, Z = 上（親指側）。Z=0 が底面（手のひら側）。
+印刷の向き・材料（PETG）・設定は README.md。
 """
 from pathlib import Path
 import cadquery as cq
@@ -64,7 +65,8 @@ DRV_POS = (-2.1, 8.0)                      # モーター端子側を +x（LRA �
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
 # 底面をセンサーに譲ったので、電池は XIAO の上に両面フォームテープで載せる。長辺を y 方向、線は -y の端から出す
 BATT_X = (-26.2, -26.2 + BATT["w"])        # x 範囲
-BATT_Z0 = 13.0                             # XIAO の上面（12.5）+ フォームテープ 0.5
+FOAM_T = 1.0                               # 電池と XIAO の間の断熱フォーム（独立気泡 PE、両面粘着）。充電 IC の熱を電池に伝えにくくする
+BATT_Z0 = XIAO_POS[1] + XIAO["h"] + FOAM_T # XIAO の上面（12.5）+ 断熱フォーム
 LRA_D, LRA_H = 10.0, 4.0                   # Vybronics VG1040003D
 LRA_X = 16.5
 LRA_FLOOR = 1.2                            # LRA 直下の床を薄くして振動を伝える
@@ -164,12 +166,13 @@ DH_LIP, DH_T = 1.2, 1.2                               # 枠が基板にかかる
 DH_SCREWS = [(DISP_X, 16.8), (DISP_X, -16.8)]          # 押さえ枠のねじ位置（天井に下穴）
 dx0, dx1 = DISP_X - DISP_PCB[0] / 2, DISP_X + DISP_PCB[0] / 2
 dy = DISP_PCB[1] / 2
-disp_holder = (box(dx0 + 3.5, dx1 + 0.1, dy - DH_LIP, dy + 0.1, DISP_PCB_BOT - DH_T, DISP_PCB_BOT)        # +y のふち
-               .union(box(dx0 + 3.5, dx1 + 0.1, -dy - 0.1, -dy + DH_LIP, DISP_PCB_BOT - DH_T, DISP_PCB_BOT))  # -y のふち
-               .union(box(dx1 - DH_LIP, dx1 + 0.1, -dy - 0.1, dy + 0.1, DISP_PCB_BOT - DH_T, DISP_PCB_BOT)))   # +x のふち（ピン側は開ける）
+DH_Z0 = min(DISP_PCB_BOT - DH_T, INNER_TOP_Z - 1.4)   # 枠の下面。ふちと耳の下面をそろえて、この面をベッドに置いて印刷できるようにする
+disp_holder = (box(dx0 + 3.5, dx1 + 0.1, dy - DH_LIP, dy + 0.1, DH_Z0, DISP_PCB_BOT)        # +y のふち
+               .union(box(dx0 + 3.5, dx1 + 0.1, -dy - 0.1, -dy + DH_LIP, DH_Z0, DISP_PCB_BOT))  # -y のふち
+               .union(box(dx1 - DH_LIP, dx1 + 0.1, -dy - 0.1, dy + 0.1, DH_Z0, DISP_PCB_BOT)))   # +x のふち（ピン側は開ける）
 for sx, sy in DH_SCREWS:                               # 耳（天井に沿わせる）
     ear = box(sx - 4.0, sx + 4.0, *(sorted([sy + (2.7 if sy > 0 else -2.7), (dy - DH_LIP) * (1 if sy > 0 else -1)])),
-              INNER_TOP_Z - 1.4, INNER_TOP_Z)
+              DH_Z0, INNER_TOP_Z)
     disp_holder = disp_holder.union(ear)
 disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(1.15).extrude(10).translate((0, 0, INNER_TOP_Z - 5)))
 # 天井側の下穴（φ1.6、深さ 3 mm。天板は 4 mm あるので外まで抜けない）
@@ -255,6 +258,7 @@ parts = {
                .union(box(XIAO_POS[0] - USB_OVERHANG, XIAO_POS[0] + 7.5, -4.5, 4.5, xz + 1.0, xz + 1.0 + 3.2)),
     "drv2605": box(DRV_POS[0], DRV_POS[0] + DRV["l"], -DRV["w"] / 2, DRV["w"] / 2, DRV_POS[1], DRV_POS[1] + DRV["h"]),
     "battery": box(BATT_X[0], BATT_X[1], -BATT["l"] / 2, BATT["l"] / 2, BATT_Z0, BATT_Z0 + BATT["h"]),
+    "foam":    box(BATT_X[0], XIAO_POS[0] + XIAO["l"], -XIAO["w"] / 2 + 0.4, XIAO["w"] / 2 - 0.4, BATT_Z0 - FOAM_T, BATT_Z0),
     "lra":     cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(LRA_X, 0).circle(LRA_D / 2).extrude(LRA_H),
     "switch":  box(SW_X0, SW_X0 + SW_BODY[1], -SW_BODY[0] / 2, SW_BODY[0] / 2,
                    SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
@@ -312,7 +316,7 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     check_interference()
     colors = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "tray": (0.75, 0.75, 0.72),
-              "xiao": (0.15, 0.45, 0.30), "drv2605": (0.20, 0.30, 0.65), "battery": (0.80, 0.80, 0.82),
+              "xiao": (0.15, 0.45, 0.30), "drv2605": (0.20, 0.30, 0.65), "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45),
               "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55), "switch": (0.20, 0.20, 0.22), "display": (0.10, 0.12, 0.16),
               "uwb_sockets": (0.12, 0.12, 0.12), "uwb_board": (0.10, 0.40, 0.25), "uwb": (0.72, 0.74, 0.78),
               "uwb_antenna": (0.90, 0.35, 0.30), "disp_holder": (0.70, 0.71, 0.76)}
