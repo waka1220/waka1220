@@ -116,7 +116,7 @@ def wire_routes(gm, mt):
             w[wire_color(p["net"])].append([(p["x"], p["y"], MAIN_Z0), (p["x"], p["y"], s_top)])
 
     # J6 → OLED（画面モジュール裏、x=-4.4 のピン列 GND VCC SCL SDA）。電池（上面 z=17）の上を越える
-    dz_ = pb.parts["display"].val().BoundingBox().zmin
+    dz_ = pb.DISP_PCB_BOT                                  # ピンは基板を貫通しているので、基板の裏まで
     for k in range(4):
         p = pad[("J6", str(k + 1))]
         y_o, z = -3.81 + 2.54 * k, 17.6 + 0.7 * k
@@ -230,13 +230,13 @@ COLORS = {
     "dwm_pcb": (0.15, 0.30, 0.25), "dwm_can": (0.80, 0.81, 0.84), "uwb_antenna": (0.90, 0.35, 0.30),
     "spacers": (0.70, 0.71, 0.74),
     "shell_top": (0.86, 0.68, 0.62), "shell_bottom": (0.86, 0.68, 0.62), "battery": (0.80, 0.80, 0.82), "lra": (0.85, 0.65, 0.15),
-    "sensor": (0.45, 0.20, 0.55), "display": (0.10, 0.12, 0.16), "switch": (0.20, 0.20, 0.22),
+    "sensor": (0.45, 0.20, 0.55), "display": (0.10, 0.12, 0.16), "switch": (0.20, 0.20, 0.22), "disp_holder": (0.70, 0.71, 0.76),
 }
 
 
 def check(g):
     print("== 基板 × ケース 干渉チェック (mm^3, 0 なら OK) ==")
-    others = {"shell_top": pb.top, "shell_bottom": pb.bottom,
+    others = {"shell_top": pb.top, "shell_bottom": pb.bottom, "disp_holder": pb.disp_holder,
               **{k: v for k, v in pb.parts.items() if k in ("battery", "lra", "display", "sensor", "switch")}}
     ok = True
     for gn, gs in g.items():
@@ -257,8 +257,8 @@ if __name__ == "__main__":
     for k, v in g.items():
         asm.add(v, name=k, color=cq.Color(*COLORS[k]))
     # 線の行き先と位置関係を見るための周辺部品。センサー・画面・スイッチは上シェルに付いている
-    for k in ("shell_top", "shell_bottom", "battery", "lra", "sensor", "display", "switch"):
-        shape = {"shell_top": pb.top, "shell_bottom": pb.bottom}.get(k) or pb.parts[k]
+    for k in ("shell_top", "shell_bottom", "battery", "lra", "sensor", "display", "disp_holder", "switch"):
+        shape = {"shell_top": pb.top, "shell_bottom": pb.bottom, "disp_holder": pb.disp_holder}.get(k) or pb.parts[k]
         asm.add(shape, name=k, color=cq.Color(*COLORS[k]))
     asm.save(str(OUT / "pcb_assembly.glb"))
     asm.save(str(OUT / "pcb_assembly.step"))

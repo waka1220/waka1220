@@ -156,6 +156,24 @@ disp_win = (box(a_cx - DISP_ACTIVE[0] / 2 - 0.6, a_cx + DISP_ACTIVE[0] / 2 + 0.6
                 g_top - 0.5, H + 1).edges("|Z").fillet(1.0))
 shell = shell.cut(disp_pocket).cut(disp_win)
 
+# 画面の押さえ枠（別パーツ）: コの字の枠で OLED 基板のふちを下から押し上げ、ガラスを天板の裏に当てる。
+# 枠の耳を M2 ×6 のタッピングねじ 2 本で天井に留める。モジュールの取付穴は使わない（穴位置が品によって違うため）
+DISP_PCB_BOT = g_top - DISP_GLASS[2] - DISP_PCB[2]    # OLED 基板の下面
+DH_LIP, DH_T = 1.2, 1.2                               # 枠が基板にかかる幅, 枠の厚み
+DH_SCREWS = [(DISP_X, 16.8), (DISP_X, -16.8)]          # 押さえ枠のねじ位置（天井に下穴）
+dx0, dx1 = DISP_X - DISP_PCB[0] / 2, DISP_X + DISP_PCB[0] / 2
+dy = DISP_PCB[1] / 2
+disp_holder = (box(dx0 + 3.5, dx1 + 0.1, dy - DH_LIP, dy + 0.1, DISP_PCB_BOT - DH_T, DISP_PCB_BOT)        # +y のふち
+               .union(box(dx0 + 3.5, dx1 + 0.1, -dy - 0.1, -dy + DH_LIP, DISP_PCB_BOT - DH_T, DISP_PCB_BOT))  # -y のふち
+               .union(box(dx1 - DH_LIP, dx1 + 0.1, -dy - 0.1, dy + 0.1, DISP_PCB_BOT - DH_T, DISP_PCB_BOT)))   # +x のふち（ピン側は開ける）
+for sx, sy in DH_SCREWS:                               # 耳（天井に沿わせる）
+    ear = box(sx - 4.0, sx + 4.0, *(sorted([sy + (2.7 if sy > 0 else -2.7), (dy - DH_LIP) * (1 if sy > 0 else -1)])),
+              INNER_TOP_Z - 1.4, INNER_TOP_Z)
+    disp_holder = disp_holder.union(ear)
+disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(1.15).extrude(10).translate((0, 0, INNER_TOP_Z - 5)))
+# 天井側の下穴（φ1.6、深さ 3 mm。天板は 4 mm あるので外まで抜けない）
+shell = shell.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(0.8).extrude(3.0 + 0.5).translate((0, 0, INNER_TOP_Z - 0.5)))
+
 # USB-C 開口（平らな端面に、レセプタクル用の穴 + プラグ根元用の座ぐり）
 usb_zc = XIAO_POS[1] + 1.0 + 1.6        # PCB 下面 + 板厚 + コネクタ中心
 usb_hole = (box(-X_FLAT - 1, -X_FLAT + END_WALL + 0.5, -USB_HOLE[0] / 2, USB_HOLE[0] / 2,
@@ -245,8 +263,8 @@ parts = {
                    SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
                .union(box(-X_FLAT + END_WALL - SW_ACT[1], -X_FLAT + END_WALL + 0.01, -SW_ACT[0] / 2 - SW_TRAVEL / 2,
                           SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_ZC - 0.5, SW_ZC + 0.5)),
-    "display": box(DISP_X - DISP_PCB[0] / 2, DISP_X + DISP_PCB[0] / 2, -DISP_PCB[1] / 2, DISP_PCB[1] / 2,
-                   g_top - DISP_GLASS[2] - DISP_PCB[2] - DISP_BACK, g_top - DISP_GLASS[2])
+    "display": box(dx0, dx1, -dy, dy, DISP_PCB_BOT, g_top - DISP_GLASS[2])                           # 基板
+               .union(box(dx0 + 2.5, dx1 - 1.6, -dy + 1.6, dy - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))  # 裏の部品（ふちは空いている）
                .union(box(g_cx - DISP_GLASS[0] / 2, g_cx + DISP_GLASS[0] / 2, -DISP_GLASS[1] / 2, DISP_GLASS[1] / 2,
                           g_top - DISP_GLASS[2], g_top - 0.01)),
     "uwb_sockets": (box(SOCK_X0 - 1.27, SOCK_X0 + 3 * 2.54 + 1.27, SOCK_Y - 1.25, SOCK_Y + 1.25, tray_top, tray_top + SOCK_H)
@@ -263,7 +281,7 @@ parts = {
                    SENS_FLOOR, SENS_FLOOR + SENSOR["h"]),
 }
 
-printed = {"shell_top": top, "shell_bottom": bottom, "tray": tray}
+printed = {"shell_top": top, "shell_bottom": bottom, "tray": tray, "disp_holder": disp_holder}
 
 
 def check_interference():
@@ -300,7 +318,7 @@ if __name__ == "__main__":
               "xiao": (0.15, 0.45, 0.30), "drv2605": (0.20, 0.30, 0.65), "battery": (0.80, 0.80, 0.82),
               "lra": (0.85, 0.65, 0.15), "sensor": (0.45, 0.20, 0.55), "switch": (0.20, 0.20, 0.22), "display": (0.10, 0.12, 0.16),
               "uwb_sockets": (0.12, 0.12, 0.12), "uwb_board": (0.10, 0.40, 0.25), "uwb": (0.72, 0.74, 0.78),
-              "uwb_antenna": (0.90, 0.35, 0.30)}
+              "uwb_antenna": (0.90, 0.35, 0.30), "disp_holder": (0.70, 0.71, 0.76)}
     asm = cq.Assembly()
     for name, obj in {**printed, **parts}.items():
         asm.add(obj, name=name, color=cq.Color(*colors[name]))
