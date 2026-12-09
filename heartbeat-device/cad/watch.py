@@ -18,12 +18,14 @@ import cadquery as cq
 # ============================================================
 # PARAMETERS
 # ============================================================
-OUT_X, OUT_Y, OUT_R = 43.6, 45.6, 7.0     # 外形（バンド方向, 腕方向, 角の丸み）
+OUT_X, OUT_Y, OUT_R = 43.6, 45.6, 11.0    # 外形（バンド方向, 腕方向, 上から見た角の丸み）。両端はバンドの溝のため平らに切る
+# 横から見た形: 高さごとの断面の倍率。上面と裏はすぼめ、真ん中は少しふくらませて、石のような丸みにする
+PROFILE = [(0.0, 0.94), (0.8, 0.975), (2.0, 0.995), (4.5, 1.01), (10.0, 1.015), (14.3, 1.0),
+           (16.5, 0.99), (17.5, 0.96), (18.3, 0.92), (19.0, 0.87)]
 H = 19.0                                  # 裏ぶたの面 → 上面
 IN_X, IN_Y, IN_R = 34.0, 42.0, 2.5        # 内側の空間
 FLOOR = 1.6                               # 裏ぶたの厚み
 INNER_TOP_Z = 16.5                        # 天井の高さ（= OLED 基板の上面）
-TOP_FILLET, BOT_FILLET = 3.0, 1.5
 SPLIT_Z = 14.3                            # 上下の分割高さ（USB-C の座ぐりより上）
 LIP_H, LIP_T, LIP_GAP = 1.8, 1.2, 0.2     # はめ合いリップ
 
@@ -68,7 +70,7 @@ J3 = dict(x=-10.0, y=8.0, l=6.0, w=4.5, h=6.0)   # 電池コネクタ JST PH（�
 SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、+Y の壁ぎわ
 SW_ACT, SW_TRAVEL = (1.3, 1.55), 1.5
 SW_X = 6.0
-SW_RECESS = (6.0, 2.3, 0.6)
+SW_RECESS = (9.0, 4.0)                    # 指先でレバーに届くくぼみ (幅, 高さ)。奥は壁の内側 1 mm まで
 
 # --- 画面 0.96" OLED（90° 回した: ガラスの長辺が X、ピン列は +Y 側）
 DISP_PCB = (27.3, 27.8, 1.2)              # 基板 (x, y, 厚み)
@@ -101,9 +103,30 @@ big = 200
 # ============================================================
 # 外形と内側
 # ============================================================
-outer = rrect(OUT_X, OUT_Y, OUT_R, 0, H)
-outer = outer.faces(">Z").edges().fillet(TOP_FILLET)
-outer = outer.faces("<Z").edges().fillet(BOT_FILLET)
+def rr_wire(hx, hy, r, z, n_arc=9, n_side=4):
+    """角丸長方形の断面（同じ点数のスプライン）"""
+    import math
+    pts = []
+    corners = [(hx - r, hy - r, 0), (-hx + r, hy - r, 90), (-hx + r, -hy + r, 180), (hx - r, -hy + r, 270)]
+    for i, (cx, cy, a0) in enumerate(corners):
+        for k in range(n_arc):
+            a = math.radians(a0 + 90 * k / n_arc)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        nx, ny, _ = corners[(i + 1) % 4]
+        a = math.radians(a0 + 90)
+        p0 = (cx + r * math.cos(a), cy + r * math.sin(a))
+        p1 = (nx + r * math.cos(a), ny + r * math.sin(a))
+        for k in range(n_side):
+            t = k / n_side
+            pts.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t))
+    e = cq.Edge.makeSpline([cq.Vector(x, y, z) for x, y in pts], periodic=True)
+    return cq.Wire.assembleEdges([e])
+
+
+outer = cq.Workplane("XY").add(cq.Solid.makeLoft([rr_wire((OUT_X / 2 + 3.0) * k, OUT_Y / 2 * k, OUT_R * k, z)
+                                                  for z, k in PROFILE], False))
+X_END = OUT_X / 2
+outer = outer.intersect(box(-X_END, X_END, -big, big, -big, big))
 # 裏の台座（センサーの下）
 PAD = (SENSOR["l"] + 2.6, SENSOR["w"] + 2.6)
 pad = rrect(*PAD, 4.0, -PAD_H, 0.6, *SENS_C).faces("<Z").edges().chamfer(0.5)
@@ -131,7 +154,7 @@ shell = shell.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(0.8).extrude(2
 usb_zc = MB_TOP + 1.0 + 1.6
 usb_hole = box(XIAO_CX - USB_HOLE[0] / 2, XIAO_CX + USB_HOLE[0] / 2, -OUT_Y / 2 - 1, -IN_Y / 2 + 0.5,
                usb_zc - USB_HOLE[1] / 2, usb_zc + USB_HOLE[1] / 2).edges("|Y").fillet(1.5)
-usb_cb = box(XIAO_CX - USB_CB[0] / 2, XIAO_CX + USB_CB[0] / 2, -OUT_Y / 2 - 1, -OUT_Y / 2 + USB_CB[2],
+usb_cb = box(XIAO_CX - USB_CB[0] / 2, XIAO_CX + USB_CB[0] / 2, -OUT_Y / 2 - 3, -IN_Y / 2 - 0.8,   # 座ぐりはレセプタクルの手前まで
              usb_zc - USB_CB[1] / 2, usb_zc + USB_CB[1] / 2).edges("|Y").fillet(2.5)
 shell = shell.cut(usb_hole).cut(usb_cb)
 
@@ -139,8 +162,8 @@ SW_ZC = MB_TOP + SW_BODY[2] / 2
 SW_Y1 = IN_Y / 2 - 0.1                    # 本体のレバー側の面
 sw_slot_w = SW_ACT[0] + SW_TRAVEL + 0.6
 shell = shell.cut(box(SW_X - sw_slot_w / 2, SW_X + sw_slot_w / 2, IN_Y / 2 - 0.5, OUT_Y / 2 + 1, SW_ZC - 0.65, SW_ZC + 0.65))
-shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, OUT_Y / 2 - SW_RECESS[2], OUT_Y / 2 + 1,
-                      SW_ZC + 0.6 - SW_RECESS[1], SW_ZC + 0.6).edges("|Y").fillet(0.9))
+shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, IN_Y / 2 + 1.0, OUT_Y / 2 + 3,
+                      SW_ZC - SW_RECESS[1] / 2, SW_ZC + SW_RECESS[1] / 2).edges("|Y").fillet(1.5))
 
 # ============================================================
 # バンドの溝（両端、Y 方向に貫通。バンドを横から差し込む）
