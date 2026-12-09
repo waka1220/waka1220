@@ -60,8 +60,7 @@ SW_TRAVEL = 1.5                            # レバーの移動量
 SW_X0 = -31.6                              # 本体のレバー側の面 = メイン基板の平らな端
 SW_ZC = 7.0 - 0.05 - SW_BODY[2] / 2        # スイッチ中心の高さ（基板の下面のパッドから下がる）
 SW_RECESS = (6.0, 2.3, 0.6)                # 爪をかけるための外側のくぼみ (幅, 高さ, 深さ)。USB-C の座ぐりと重ならない高さ
-DRV = dict(l=25.8, w=17.8, h=4.6)          # Adafruit DRV2605L Haptic Motor Controller (#2305, STEMMA QT 版)
-DRV_POS = (-2.1, 8.0)                      # モーター端子側を +x（LRA 側）に向ける
+# ハプティクドライバ DRV2605L はメイン基板に直接実装（KiCad の U2）。LRA の線は基板の裏のパッド J5 へ
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
 # 底面をセンサーに譲ったので、電池は XIAO の上に両面フォームテープで載せる。長辺を y 方向、線は -y の端から出す
 BATT_X = (-26.2, -26.2 + BATT["w"])        # x 範囲
@@ -72,7 +71,7 @@ LRA_X = 16.5
 LRA_FLOOR = 1.2                            # LRA 直下の床を薄くして振動を伝える
 SENSOR = dict(l=16.0, w=21.0, h=3.2)       # 黒い MAX30102 モジュール（ピンヘッダなし・部品面を下＝肌側に、21 mm 辺を横向き）
                                            # 基板 1.6 + 部品 1.6。実測したら更新
-TRAY_Z, TRAY_T = 7.0, 1.0                  # 中板（XIAO と DRV を載せる）
+TRAY_Z, TRAY_T = 7.0, 1.0                  # 中板（= メイン基板の位置と厚み）
 
 # UWB 子基板（2 段目）: DWM3000 を載せた小基板を、中板（将来のメイン基板）のピンソケットに挿す
 UWB_MOD = dict(l=23.0, w=13.0, h=2.9)      # Qorvo DWM3000（DWM1000 とピン互換・同寸）
@@ -256,7 +255,6 @@ xz = XIAO_POS[1]
 parts = {
     "xiao":    box(XIAO_POS[0], XIAO_POS[0] + XIAO["l"], -XIAO["w"] / 2, XIAO["w"] / 2, xz, xz + XIAO["h"])
                .union(box(XIAO_POS[0] - USB_OVERHANG, XIAO_POS[0] + 7.5, -4.5, 4.5, xz + 1.0, xz + 1.0 + 3.2)),
-    "drv2605": box(DRV_POS[0], DRV_POS[0] + DRV["l"], -DRV["w"] / 2, DRV["w"] / 2, DRV_POS[1], DRV_POS[1] + DRV["h"]),
     "battery": box(BATT_X[0], BATT_X[1], -BATT["l"] / 2, BATT["l"] / 2, BATT_Z0, BATT_Z0 + BATT["h"]),
     "foam":    box(BATT_X[0], XIAO_POS[0] + XIAO["l"], -XIAO["w"] / 2 + 0.4, XIAO["w"] / 2 - 0.4, BATT_Z0 - FOAM_T, BATT_Z0),
     "lra":     cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(LRA_X, 0).circle(LRA_D / 2).extrude(LRA_H),
@@ -304,7 +302,7 @@ def check_interference():
     # クリアランス確認（UWB 子基板まわり）
     def gap(a, b):
         return parts[a].val().distance(b.val() if hasattr(b, "val") else b)
-    for a, b in [("uwb_board", "drv2605"), ("uwb", "display"), ("uwb_antenna", "display"), ("uwb_antenna", "lra")]:
+    for a, b in [("uwb", "display"), ("uwb_antenna", "display"), ("uwb_antenna", "lra")]:
         print(f"  gap {a} - {b}: {gap(a, parts[b]):.2f} mm")
     for sn in ("shell_top", "shell_bottom"):
         print(f"  gap uwb_antenna - {sn}: {gap('uwb_antenna', printed[sn]):.2f} mm")

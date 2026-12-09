@@ -82,19 +82,21 @@ with schemdraw.Drawing(show=False) as d:
     d += tag(j6.SCL, "SCL", "left")
     d += tag(j6.SDA, "SDA", "left")
 
-    # ---------------- J5 Adafruit DRV2605L module + M1 LRA ----------------
+    # ---------------- U2 DRV2605L (on the main board) + M1 LRA on J5 pads ----------------
     u2 = elm.Ic(pins=[
-        pin("IN", "left"), pin("SDA", "left"), pin("SCL", "left"), pin("GND", "left"), pin("VIN", "left"),
-        pin("MOTOR-", "right", "OUTN"), pin("MOTOR+", "right", "OUTP"),
+        pin("IN/TRIG", "left", "IN"), pin("EN", "left"), pin("SDA", "left"), pin("SCL", "left"), pin("GND", "left"),
+        pin("VDD", "left", "VIN"), pin("OUT-", "right", "OUTN"), pin("OUT+", "right", "OUTP"),
     ], edgepadW=0.6, edgepadH=0.5, pinspacing=0.9, w=3.6,
-        label="J5  Adafruit DRV2605L\nHaptic Motor Controller", lblloc="bottom", lblofst=0.3).at((13, -7.5)).right()
+        label="U2  DRV2605L\n(on the main board)\nC7 REG 1u, C8 1u + C9 10u on VDD", lblloc="bottom", lblofst=0.3).at((13, -7.5)).right()
     d += u2
     d += tag(u2.VIN, "3V3", "left", 2.6)
+    d += tag(u2.EN, "3V3", "left", 2.6)
     d += (g := elm.Line().at(u2.GND).left(0.9))
+    d += elm.Ground().at(g.end)
+    d += (g := elm.Line().at(u2.IN).left(0.9))
     d += elm.Ground().at(g.end)
     d += tag(u2.SCL, "SCL", "left", 2.6)
     d += tag(u2.SDA, "SDA", "left", 2.6)
-    d += elm.NoConnect().at(u2.IN)
     # LRA
     d += elm.Line().at(u2.OUTP).right(1.0)
     d += elm.Line().up(0.9)
@@ -104,7 +106,7 @@ with schemdraw.Drawing(show=False) as d:
     d += elm.Line().down(0.9)
     d += elm.Line().right(1.4)
     bot = d.here
-    d += elm.Motor().endpoints(top, bot).label("M1  LRA\nVG1040003D\n170Hz 2.5Vrms", loc="bottom", ofst=0.3, fontsize=10)
+    d += elm.Motor().endpoints(top, bot).label("M1  LRA\nVG1040003D\n170Hz 2.5Vrms\nleads on J5 pads\n(board back)", loc="bottom", ofst=0.3, fontsize=10)
 
     # ---------------- J7/J8 UWB daughter board (DWM3000) ----------------
     j7 = elm.Ic(pins=[pin("GND", "left"), pin("IRQ", "left"), pin("CS", "left"), pin("MOSI", "left"),

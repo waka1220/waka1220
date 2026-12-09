@@ -115,10 +115,11 @@ def wire_routes(gm, mt):
     for key, j, z in (("wire_red", pad[("J3", "1")], 15.6), ("wire_black", pad[("J3", "2")], 14.9)):
         w[key].append([(j["x"], by, z), (j["x"], j["y"], z), (j["x"], j["y"], jt)])
 
-    # DRV2605L の + / - 端子 → LRA（基板の穴から下へ）
-    tx, sx = pb.DRV_POS[0] + pb.DRV["l"] - 1.0, pb.DRV_POS[0] + 28.35     # モーター端子, 基板の穴の中心
-    for y in (1.5, -1.5):
-        w["wire_lra"].append([(tx, y, MAIN_Z0 + 1.0 + 0.6 + 1.6), (tx, y, 11.0), (sx, y, 11.0), (sx, y, 4.8), (21.4, y, 4.8)])
+    # LRA の 2 本の線 → すぐ横の J5（基板の裏のパッド）。DRV2605L（U2）とは基板の中でつながっている
+    lra_edge = pb.LRA_X + pb.LRA_D / 2 - 0.1
+    for n in ("1", "2"):
+        j = pad[("J5", n)]
+        w["wire_lra"].append([(lra_edge, j["y"], 4.8), (j["x"], j["y"], 4.8), (j["x"], j["y"], MAIN_Z0 - CU)])
     return w
 
 
@@ -140,15 +141,9 @@ def build():
     g["xiao_metal"] = (box(x0 - pb.USB_OVERHANG, x0 + 7.5, -4.5, 4.5, mt + 1.0, mt + 4.2)
                        .union(box(x1 - 4.0, x1 - 2.5, 5.0, 6.5, mt + 1.0, mt + 2.2)))       # USB-C, U.FL
 
-    # --- Adafruit DRV2605L（J5 のピンでメイン基板に載せる）
-    dz = mt + 0.6
-    d0, d1 = pb.DRV_POS[0], pb.DRV_POS[0] + pb.DRV["l"]
-    g["drv"] = box(d0, d1, -pb.DRV["w"] / 2, pb.DRV["w"] / 2, dz, dz + 1.6)
-    g["chips"] = union([
-        box(d0 + 9.1, d0 + 12.1, -1.5, 1.5, dz + 1.6, dz + 2.5),                         # DRV2605L
-        box(d0 + 3.6, d0 + 9.6, 4.6, 8.9, dz + 1.6, dz + 4.0),                          # STEMMA QT ×2
-        box(d0 + 3.6, d0 + 9.6, -8.9, -4.6, dz + 1.6, dz + 4.0),
-    ])
+    # --- DRV2605L（U2、VSSOP-10）: メイン基板の上面に直接実装
+    u2 = body(gm, "U2")
+    g["chips"] = box(u2["x0"], u2["x1"], u2["y0"] + 0.1, u2["y1"] - 0.1, mt + CU, mt + CU + 1.1)
 
     # --- 受動部品
     pas_r, pas_c = [], []
@@ -182,16 +177,11 @@ def build():
     g["sens_header"] = box(min(p["x"] for p in hp) - 1.27, max(p["x"] for p in hp) + 1.27,
                            min(p["y"] for p in hp) - 1.27, max(p["y"] for p in hp) + 1.27, s_top, MAIN_Z0)
     g["sens_pins"] = union(box(p["x"] - 0.32, p["x"] + 0.32, p["y"] - 0.32, p["y"] + 0.32, pb.SENS_FLOOR + 0.1, mt + 1.0) for p in hp)
-    pins, dpins = [], []
+    pins = []
     for p in gu["pads"]:
         if p["ref"] in ("P1", "P2"):
             pins.append(box(p["x"] - 0.32, p["x"] + 0.32, p["y"] - 0.32, p["y"] + 0.32, mt + 1.0, ut + 1.2))
-    for p in gm["pads"]:
-        if p["ref"] == "J5":
-            # 裏に出たピンは 0.3 mm 以下に切りそろえる（下シェルの床・センサー枠に当てない）
-            dpins.append(box(p["x"] - 0.32, p["x"] + 0.32, p["y"] - 0.32, p["y"] + 0.32, MAIN_Z0 - 0.3, dz + 2.2))
     g["uwb_pins"] = union(pins)
-    g["drv_pins"] = union(dpins)
 
     # --- 線（行き先まで。色はネットで分ける: 赤 = 電源、黒 = GND、黄 = 信号、青 = LRA）
     for k, v in wire_routes(gm, mt).items():

@@ -163,7 +163,8 @@ class Board:
 # ------------------------------------------------------------------
 SW_POS = (-30.0, 0.0, -90)     # 電源スイッチ（裏）: 中心 x, y, 角度。レバーを平らな端（-x）へ
 J6_POS = (-4.4, -3.81, 180)     # OLED 用ピンソケット: OLED のピン列（x=-4.4, y=-3.81..3.81）の真下。1 ピン目が -y
-DRV_X0 = -2.1                   # Adafruit DRV2605L モジュールの -x 端（J6 を避けて +x へ寄せた）
+U2_POS = (19.0, 0.0)            # DRV2605L（上面）。LRA の真上あたり、UWB 子基板の下
+LRA_PADS = (24.7, 0.0)          # J5: LRA の線をはんだ付けするパッド（裏）。LRA（中心 x=16.5, φ10）と床の位置決めリングのすぐ外
 
 
 def main_board():
@@ -176,7 +177,6 @@ def main_board():
     pts = [(TRAY_A * math.cos(-t0 + 2 * t0 * i / n), TRAY_B * math.sin(-t0 + 2 * t0 * i / n)) for i in range(n + 1)]
     pts = [(round(x, 3), round(y, 3)) for x, y in pts]
     bd.poly(pts[::-1])
-    bd.slot(DRV_X0 + 26.6, DRV_X0 + 30.1, -3.0, 3.0)        # LRA の線を下へ通す
 
     for i, (x, y) in enumerate(MAIN_POSTS):
         bd.hole(f"H{i + 1}", x, y)
@@ -194,18 +194,20 @@ def main_board():
     bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x07_P2.54mm_Vertical", "J1", "MAX30102_wires", -7.8, 7.62, 0)    # 真下（底面）のセンサーのピン列の上
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical", "J6", "OLED_socket", *J6_POS)
     bd.fp("Connector_JST", "JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical", "J3", "LiPo", -14, -17.8, 0)        # 電池は XIAO の上。-y の端から線が出る
-    bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x05_P2.54mm_Vertical", "J5", "Adafruit_DRV2605L", DRV_X0 + 1.5, 5.08, 0)
+    bd.fp("Package_SO", "VSSOP-10_3x3mm_P0.5mm", "U2", "DRV2605L", *U2_POS)
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C7", "1u", U2_POS[0], U2_POS[1] + 3.4, 0)      # REG
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C8", "1u", U2_POS[0], U2_POS[1] - 3.4, 0)      # VDD
+    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C9", "10u", U2_POS[0] - 4.4, U2_POS[1], 90)   # VDD
+    bd.fp("pebble", "LRA_Pads_SMD", "J5", "LRA", *LRA_PADS, libdir=mylib, back=True)          # 裏・LRA のすぐ横
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical", "J7", "UWB_socket", SOCK_X0, SOCK_Y, 90)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical", "J8", "UWB_socket", SOCK_X0, -SOCK_Y, 90)
 
     bd.text("Heartbeat Pebble v0", 4, 20.5, 1.2)
     bd.text("BAT", -18.4, -17.8, 0.8)
-    bd.text("LRA", DRV_X0 + 31.9, 0, 0.8, 90)
     bd.text("UWB", 9, 14.3, 0.8)
     bd.text("SENSOR", -7.8, 9.9, 0.8)
     bd.text("OLED", J6_POS[0], -6.4, 0.8)
-    bd.text("DRV2605L", DRV_X0 + 12.6, 0, 1.0, layer=pcbnew.F_Fab)
-    bd.rect(DRV_X0, DRV_X0 + 25.8, -8.9, 8.9)                        # Adafruit DRV2605L モジュールの位置
+    bd.text("HAPTIC", U2_POS[0], U2_POS[1] + 5.6, 0.7)
     bd.rect(*UWB_RECT[:2], -UWB_RECT[2], UWB_RECT[2], layer=pcbnew.Dwgs_User)   # 2 段目の UWB 子基板
     bd.save()
     return bd

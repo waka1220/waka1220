@@ -160,6 +160,22 @@ def xiao_smd_footprint_text():
 '''
 
 
+def lra_pads_footprint_text():
+    """LRA の 2 本の線をはんだ付けするパッド。基板の裏（LRA のすぐ横）に置く。極性なし"""
+    return '''(footprint "LRA_Pads_SMD" (version 20221018) (generator pebble_gen)
+  (layer "F.Cu")
+  (descr "Two solder pads for the leads of an LRA (Vybronics VG1040003D). Place on the back next to the LRA")
+  (attr smd)
+  (fp_text reference "REF**" (at 0 -3.2) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_text value "LRA_Pads_SMD" (at 0 3.2) (layer "F.Fab") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_text user "LRA" (at 2.2 0 90) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_rect (start -1.4 -2.8) (end 1.4 2.8) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))
+  (pad "1" smd rect (at 0 -1.5) (size 2.0 1.6) (layers "F.Cu" "F.Paste" "F.Mask"))
+  (pad "2" smd rect (at 0 1.5) (size 2.0 1.6) (layers "F.Cu" "F.Paste" "F.Mask"))
+)
+'''
+
+
 # ------------------------------------------------------------------
 # Schematic builder
 # ------------------------------------------------------------------
@@ -277,7 +293,7 @@ class Sch:
     def junction(self, x, y):
         self.items.append(f'  (junction (at {x:.2f} {y:.2f}) (diameter 0) (color 0 0 0 0) (uuid {uid()}))')
 
-    def save(self, path, title, comment="XIAO ESP32C3 + MAX30102 module + Adafruit DRV2605L + OLED + LRA"):
+    def save(self, path, title, comment="XIAO ESP32C3 + MAX30102 module + DRV2605L + OLED + LRA"):
         libs = "\n".join(t for t, _ in self.libs.values())
         out = f'''(kicad_sch (version 20230121) (generator pebble_gen)
   (uuid {ROOT_UUID})
@@ -327,13 +343,37 @@ def build():
         s.connect("J1", n, net, stub=10.16 if n == "1" else 5.08)
     s.text("J1 pins: VIN SCL SDA INT IRD RD GND\nSensor hangs face-down under the board\non a 2.54mm header (2.5mm spacer).\nModule is flipped: check pin order!\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 78.74)
 
-    # ---- J5 Adafruit DRV2605L Haptic Motor Controller (module)
-    s.place("Connector_Generic:Conn_01x05", "J5", "Adafruit_DRV2605L", 152.4, 116.84,
-            fp="Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical")
-    j5 = {"1": "+3V3", "2": "GND", "3": "SCL", "4": "SDA", "5": "NC"}
-    for n, net in j5.items():
-        s.connect("J5", n, net, stub=10.16 if n == "1" else 5.08)
-    s.text("J5: Adafruit DRV2605L Haptic Motor Controller (#2305)\npins VIN GND SCL SDA IN (check silkscreen order)\nIN unused. EN is tied high on the module:\nuse I2C standby (MODE reg) to save power\nLRA VG1040003D wires go straight to the module's\nmotor + / - terminals (not via this board)", 139.7, 142.24)
+    # ---- U2 DRV2605L haptic driver (on the main board) + J5 LRA pads (back side)
+    s.place("Driver_Haptic:DRV2605LDGS", "U2", "DRV2605L", 152.4, 116.84, fp="Package_SO:VSSOP-10_3x3mm_P0.5mm",
+            ref_at=(5.08, -11.43), val_at=(5.08, 11.43))
+    s.connect("U2", "3", "SDA", stub=5.08)
+    s.connect("U2", "2", "SCL", stub=5.08)
+    s.connect("U2", "4", "GND", stub=5.08)                  # IN/TRIG unused
+    s.connect("U2", "5", "+3V3", stub=10.16)                # EN high: standby via I2C MODE register
+    s.connect("U2", "8", "GND", stub=5.08)
+    vx, vy, _, _ = s.pin_pos("U2", "6")                     # VDD/NC -> VDD (pin 10)
+    wx, wy, _, _ = s.pin_pos("U2", "10")
+    s.wire(wx, wy, wx, wy - 2.54)
+    s.wire(wx, wy - 2.54, wx, wy - 5.08)
+    s.power("+3V3", wx, wy - 5.08, 0, -1)
+    s.wire(vx, vy, vx, vy - 2.54)
+    s.wire(vx, vy - 2.54, wx, wy - 2.54)
+    s.junction(wx, wy - 2.54)
+    s.connect("U2", "1", "DRV_REG", stub=5.08)
+    s.place("Connector_Generic:Conn_01x02", "J5", "LRA_VG1040003D", 180.34, 111.76, fp="pebble:LRA_Pads_SMD")
+    for pin_u, pin_j, net in (("7", "1", "LRA+"), ("9", "2", "LRA-")):
+        ux, uy, _, _ = s.pin_pos("U2", pin_u)
+        jx, jy, _, _ = s.pin_pos("J5", pin_j)
+        s.wire(ux, uy, jx, jy)
+        s.label(net, ux + 2.54, uy, 1, 0)
+    for ref, val, x, fp, n1 in (("C7", "1u", 165.1, FP_C, "DRV_REG"), ("C8", "1u", 177.8, FP_C, "+3V3"),
+                                ("C9", "10u", 190.5, "Capacitor_SMD:C_0805_2012Metric", "+3V3")):
+        s.place("Device:C", ref, val, x, 139.7, fp=fp)
+        s.connect(ref, "1", n1, stub=2.54)
+        s.connect(ref, "2", "GND", stub=2.54)
+    s.text("U2: DRV2605L on the main board (top), I2C 0x5A.\nEN tied high: standby via the MODE register. IN/TRIG unused.\n"
+           "C7 = REG bypass, C8/C9 = VDD bypass, all close to U2.\nJ5 = two pads on the board's BACK next to the LRA:\n"
+           "solder the LRA VG1040003D leads there (polarity free).\nRun auto-calibration once: LRA mode, 2.5 Vrms, 170 Hz", 127.0, 163.83)
 
     # ---- J6 0.96" I2C OLED (SSD1306, 0x3C)
     s.place("Connector_Generic:Conn_01x04", "J6", "OLED_socket", 205.74, 55.88,
@@ -469,6 +509,7 @@ def write_project():
     fpdir.mkdir(exist_ok=True)
     (fpdir / "XIAO_ESP32C3_THT.kicad_mod").write_text(xiao_footprint_text())
     (fpdir / "XIAO_ESP32C3_SMD.kicad_mod").write_text(xiao_smd_footprint_text())
+    (fpdir / "LRA_Pads_SMD.kicad_mod").write_text(lra_pads_footprint_text())
     (HERE / "sym-lib-table").write_text(
         '(sym_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/pebble.kicad_sym")(options "")(descr "Heartbeat pebble custom symbols"))\n)\n')
     (HERE / "fp-lib-table").write_text(
