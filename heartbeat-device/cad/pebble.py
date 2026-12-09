@@ -42,7 +42,7 @@ DISP_GLASS_OFS = 2.5                  # ガラス中心の基板中心からの�
 DISP_ACTIVE = (10.9, 21.7)            # 表示エリア (x, y)
 DISP_ACTIVE_OFS = 1.5                 # 表示エリア中心のガラス中心からのずれ（+x）
 DISP_BACK = 1.2                       # 基板裏の部品の高さ
-DISP_SKIN = 1.0                       # ガラスの上に残す天板の厚み
+DISP_SKIN = 1.0                       # ガラス上面を外の面から下げる深さ（ガラスのふちを守る）
 
 # 部品（実物を測ったら更新する）
 XIAO = dict(l=21.0, w=17.8, h=4.5)        # XIAO ESP32C3 + 部品高さ（U.FL 外付けアンテナ）
@@ -146,7 +146,8 @@ shell = shell.cut(dimple)
 shell = shell.cut(box(SENS_X - WIN_Y / 2, SENS_X + WIN_Y / 2, -WIN_X / 2, WIN_X / 2, -1, SENS_FLOOR + 0.5)
                   .edges("|Z").fillet(1.0))
 
-# 画面: 内側からモジュールの逃げを掘り、天板を DISP_SKIN だけ残して表示エリアの窓を開ける
+# 画面: 内側からモジュールの逃げを掘り、ガラス全体が見える窓を開ける。ガラスは面から DISP_SKIN 沈め、
+# OLED 基板のガラスの外側（ピン側と奥）を天井の裏に当てて止める
 g_top = H - DISP_SKIN                        # ガラス上面
 g_cx = DISP_X + DISP_GLASS_OFS
 a_cx = g_cx + DISP_ACTIVE_OFS
@@ -154,11 +155,11 @@ disp_pocket = (box(DISP_X - DISP_PCB[0] / 2 - 0.3, DISP_X + DISP_PCB[0] / 2 + 0.
                    INNER_TOP_Z - 6, g_top - DISP_GLASS[2])
                .union(box(g_cx - DISP_GLASS[0] / 2 - 0.2, g_cx + DISP_GLASS[0] / 2 + 0.2, -DISP_GLASS[1] / 2 - 0.2, DISP_GLASS[1] / 2 + 0.2,
                           g_top - DISP_GLASS[2] - 0.1, g_top)))
-disp_win = (box(a_cx - DISP_ACTIVE[0] / 2 - 0.6, a_cx + DISP_ACTIVE[0] / 2 + 0.6, -DISP_ACTIVE[1] / 2 - 0.6, DISP_ACTIVE[1] / 2 + 0.6,
-                g_top - 0.5, H + 1).edges("|Z").fillet(1.0))
+disp_win = (box(g_cx - DISP_GLASS[0] / 2 - 0.2, g_cx + DISP_GLASS[0] / 2 + 0.2, -DISP_GLASS[1] / 2 - 0.2, DISP_GLASS[1] / 2 + 0.2,
+                g_top - 0.5, H + 1).edges("|Z").fillet(0.5))
 shell = shell.cut(disp_pocket).cut(disp_win)
 
-# 画面の押さえ枠（別パーツ）: コの字の枠で OLED 基板のふちを下から押し上げ、ガラスを天板の裏に当てる。
+# 画面の押さえ枠（別パーツ）: コの字の枠で OLED 基板のふちを下から押し上げ、基板を天井の裏に当てる。
 # 枠の耳を M2 ×6 のタッピングねじ 2 本で天井に留める。モジュールの取付穴は使わない（穴位置が品によって違うため）
 DISP_PCB_BOT = g_top - DISP_GLASS[2] - DISP_PCB[2]    # OLED 基板の下面
 DH_LIP, DH_T = 1.2, 1.2                               # 枠が基板にかかる幅, 枠の厚み
