@@ -60,10 +60,10 @@ SW_X0 = -31.6                              # 本体のレバー側の面 = メ�
 SW_ZC = 7.0 - 0.05 - SW_BODY[2] / 2        # スイッチ中心の高さ（基板の下面のパッドから下がる）
 SW_RECESS = (6.0, 2.3, 0.6)                # 爪をかけるための外側のくぼみ (幅, 高さ, 深さ)。USB-C の座ぐりと重ならない高さ
 DRV = dict(l=25.8, w=17.8, h=4.6)          # Adafruit DRV2605L Haptic Motor Controller (#2305, STEMMA QT 版)
-DRV_POS = (-4.6, 8.0)                      # モーター端子側を +x（LRA 側）に向ける
+DRV_POS = (-2.1, 8.0)                      # モーター端子側を +x（LRA 側）に向ける
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
 # 底面をセンサーに譲ったので、電池は XIAO の上に両面フォームテープで載せる。長辺を y 方向、線は -y の端から出す
-BATT_X = (-25.2, -25.2 + BATT["w"])        # x 範囲
+BATT_X = (-26.2, -26.2 + BATT["w"])        # x 範囲
 BATT_Z0 = 13.0                             # XIAO の上面（12.5）+ フォームテープ 0.5
 LRA_D, LRA_H = 10.0, 4.0                   # Vybronics VG1040003D
 LRA_X = 16.5
@@ -200,6 +200,8 @@ a0, b0 = inner_ab(SPLIT_Z + LIP_H, LIP_GAP)
 lip = (cq.Workplane("XY").workplane(offset=SPLIT_Z - 0.5)
        .ellipse(a0, b0).ellipse(a0 - LIP_T, b0 - LIP_T).extrude(LIP_H + 0.5))
 lip = lip.intersect(box(-X_FLAT + END_WALL + LIP_GAP, big, -big, big, -big, big))
+# 電池の -x 側の角がリップにかかるので、そこだけリップを 0.3 mm 逃がす（+x 側は画面用ピンソケット J6 との間隔 0.5 mm）
+lip = lip.cut(box(BATT_X[0] - 0.3, BATT_X[1] + 0.3, -BATT["l"] / 2 - 0.3, BATT["l"] / 2 + 0.3, SPLIT_Z - 1, SPLIT_Z + LIP_H + 1))
 bottom = bottom.union(lip)
 
 # --- 下シェル: LRA ポケット（床を薄く + 位置決めリング）
@@ -259,7 +261,7 @@ parts = {
                .union(box(SW_X0 - SW_ACT[1], SW_X0 + 0.01, -SW_ACT[0] / 2 - SW_TRAVEL / 2,
                           SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_ZC - 0.5, SW_ZC + 0.5)),
     "display": box(dx0, dx1, -dy, dy, DISP_PCB_BOT, g_top - DISP_GLASS[2])                           # 基板
-               .union(box(dx0 + 2.5, dx1 - 1.6, -dy + 1.6, dy - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))  # 裏の部品（ふちは空いている）
+               .union(box(dx0 + 3.0, dx1 - 1.6, -dy + 1.6, dy - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))  # 裏の部品（ふちとピン列の下は空いている）
                .union(box(g_cx - DISP_GLASS[0] / 2, g_cx + DISP_GLASS[0] / 2, -DISP_GLASS[1] / 2, DISP_GLASS[1] / 2,
                           g_top - DISP_GLASS[2], g_top - 0.01)),
     "uwb_sockets": (box(SOCK_X0 - 1.27, SOCK_X0 + 3 * 2.54 + 1.27, SOCK_Y - 1.25, SOCK_Y + 1.25, tray_top, tray_top + SOCK_H)

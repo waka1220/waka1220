@@ -336,12 +336,12 @@ def build():
     s.text("J5: Adafruit DRV2605L Haptic Motor Controller (#2305)\npins VIN GND SCL SDA IN (check silkscreen order)\nIN unused. EN is tied high on the module:\nuse I2C standby (MODE reg) to save power\nLRA VG1040003D wires go straight to the module's\nmotor + / - terminals (not via this board)", 139.7, 142.24)
 
     # ---- J6 0.96" I2C OLED (SSD1306, 0x3C)
-    s.place("Connector_Generic:Conn_01x04", "J6", "OLED_Qwiic", 205.74, 55.88,
-            fp="Connector_JST:JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical")
-    j6 = {"1": "GND", "2": "+3V3", "3": "SDA", "4": "SCL"}             # Qwiic / STEMMA QT の並び
+    s.place("Connector_Generic:Conn_01x04", "J6", "OLED_socket", 205.74, 55.88,
+            fp="Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical")
+    j6 = {"1": "GND", "2": "+3V3", "3": "SCL", "4": "SDA"}             # OLED のピンの並びそのまま
     for n, net in j6.items():
         s.connect("J6", n, net, stub=10.16 if n == "2" else 5.08)
-    s.text("J6: JST SH 4-pin, Qwiic order GND 3V3 SDA SCL.\nOLED (SSD1306 0x3C) gets a Qwiic pigtail soldered to\nits pins GND VCC SCL SDA (some boards: VCC GND ...\ncheck silkscreen!). Unplug to open the case", 190.5, 74.93)
+    s.text("J6: 2.54mm 1x4 socket (8.5mm tall) right under the\nOLED pins. OLED (SSD1306 0x3C) gets a long-pin header\npointing down; closing the top shell plugs it in.\nOrder GND VCC SCL SDA (some boards: VCC GND ...\ncheck silkscreen and swap nets!)", 190.5, 74.93)
 
     # ---- J7 / J8 sockets for the UWB daughter board (2nd level, DWM3000)
     for ref, y, pins in [("J7", 101.6, {"1": "+3V3", "2": "GND", "3": "UWB_SCK", "4": "UWB_MISO"}),

@@ -97,30 +97,17 @@ def tube(pts, r=WIRE_R):
     return out
 
 
-def wire_color(net):
-    return "wire_red" if net in ("+3V3", "VBAT_SW", "VBAT_RAW") else "wire_black" if net == "GND" else "wire_sig"
-
-
-J6_H = 4.25                              # JST SH 縦型（BM04B-SRSS-TB）の高さ
+J6_H = 8.5                               # OLED 用ピンソケット（2.54 mm 標準）の高さ
+OLED_PIN_IN = 3.5                        # OLED のロングピンがソケットに入る深さ
+OLED_HDR_T = 2.5                         # ロングピンヘッダの樹脂部の厚み（OLED 基板の裏に付く）
 
 
 def wire_routes(gm, mt):
     """線の通り道。直交の折れ線で、高さ（z）をずらして交差させる。
     ケース・部品との干渉は check() で確認している"""
     pad = {(p["ref"], p["num"]): p for p in gm["pads"]}
-    w = {"wire_red": [], "wire_black": [], "wire_sig": [], "wire_lra": []}
-
-    # J6（Qwiic 縦型コネクタ）→ OLED。両端コネクタの Qwiic ケーブルの片側を OLED のピンにはんだ付けしたもの。
-    # 抜けば上シェルを外せる。OLED のピン列は x=-4.4 に GND VCC SCL SDA、Qwiic は GND 3V3 SDA SCL
-    dz_ = pb.DISP_PCB_BOT                                  # ピンは基板を貫通しているので、基板の裏まで
-    j6 = body(gm, "J6")
-    j6_top, j6_y = mt + J6_H, (j6["y0"] + j6["y1"]) / 2
-    to_oled = {"1": -3.81, "2": -1.27, "3": 3.81, "4": 1.27}
-    for k, n in enumerate("1234"):
-        p = pad[("J6", n)]
-        y_o, z = to_oled[n], 13.4 + 0.7 * k
-        w[wire_color(p["net"])].append([(p["x"], j6_y, j6_top), (p["x"], j6_y, z), (p["x"], y_o, z),
-                                        (-4.4, y_o, z), (-4.4, y_o, dz_)])
+    w = {"wire_red": [], "wire_black": [], "wire_lra": []}
+    # 画面は線を使わない: OLED のロングピンが真下の J6（ピンソケット）に刺さる（build() の oled_pins）
 
     # 電池 → J3。電池（XIAO の上）の -y の端から出て、すぐ横の J3 に上から刺さる
     by = -pb.BATT["l"] / 2
@@ -129,8 +116,9 @@ def wire_routes(gm, mt):
         w[key].append([(j["x"], by, z), (j["x"], j["y"], z), (j["x"], j["y"], jt)])
 
     # DRV2605L の + / - 端子 → LRA（基板の穴から下へ）
+    tx, sx = pb.DRV_POS[0] + pb.DRV["l"] - 1.0, pb.DRV_POS[0] + 28.35     # モーター端子, 基板の穴の中心
     for y in (1.5, -1.5):
-        w["wire_lra"].append([(20.2, y, MAIN_Z0 + 1.0 + 0.6 + 1.6), (20.2, y, 11.0), (23.7, y, 11.0), (23.7, y, 4.8), (21.4, y, 4.8)])
+        w["wire_lra"].append([(tx, y, MAIN_Z0 + 1.0 + 0.6 + 1.6), (tx, y, 11.0), (sx, y, 11.0), (sx, y, 4.8), (21.4, y, 4.8)])
     return w
 
 
@@ -157,9 +145,9 @@ def build():
     d0, d1 = pb.DRV_POS[0], pb.DRV_POS[0] + pb.DRV["l"]
     g["drv"] = box(d0, d1, -pb.DRV["w"] / 2, pb.DRV["w"] / 2, dz, dz + 1.6)
     g["chips"] = union([
-        box(4.5, 7.5, -1.5, 1.5, dz + 1.6, dz + 2.5),                                   # DRV2605L
-        box(-1.0, 5.0, 4.6, 8.9, dz + 1.6, dz + 4.0),                                   # STEMMA QT ×2
-        box(-1.0, 5.0, -8.9, -4.6, dz + 1.6, dz + 4.0),
+        box(d0 + 9.1, d0 + 12.1, -1.5, 1.5, dz + 1.6, dz + 2.5),                         # DRV2605L
+        box(d0 + 3.6, d0 + 9.6, 4.6, 8.9, dz + 1.6, dz + 4.0),                          # STEMMA QT ×2
+        box(d0 + 3.6, d0 + 9.6, -8.9, -4.6, dz + 1.6, dz + 4.0),
     ])
 
     # --- 受動部品
@@ -176,11 +164,17 @@ def build():
     socks = [box(body(gm, r)["x0"], body(gm, r)["x1"], body(gm, r)["y0"], body(gm, r)["y1"], mt, mt + pb.SOCK_H) for r in ("J7", "J8")]
     hdrs = [box(body(gu, r)["x0"], body(gu, r)["x1"], body(gu, r)["y0"], body(gu, r)["y1"], UWB_Z0 - 1.8, UWB_Z0) for r in ("P1", "P2")]
     j3 = body(gm, "J3")
-    g["sockets"] = union(socks)
     g["headers"] = union(hdrs)
-    j6 = body(gm, "J6")
-    g["jst"] = box(j3["x0"], j3["x1"], j3["y0"], j3["y1"], mt, mt + 6.0).union(
-        box(j6["x0"] + 0.4, j6["x1"] - 0.4, j6["y0"] + 0.3, j6["y1"], mt, mt + J6_H))
+    j6 = [p for p in gm["pads"] if p["ref"] == "J6"]
+    jx = j6[0]["x"]
+    jy0, jy1 = min(p["y"] for p in j6) - 1.27, max(p["y"] for p in j6) + 1.27
+    socks.append(box(jx - 1.27, jx + 1.27, jy0, jy1, mt, mt + J6_H))                    # J6: OLED 用ピンソケット
+    g["sockets"] = union(socks)
+    g["jst"] = box(j3["x0"], j3["x1"], j3["y0"], j3["y1"], mt, mt + 6.0)
+    # OLED のロングピンヘッダ: 樹脂部は OLED 基板の裏、ピンは真下の J6 に OLED_PIN_IN だけ刺さる
+    g["oled_header"] = box(jx - 1.27, jx + 1.27, jy0, jy1, pb.DISP_PCB_BOT - OLED_HDR_T, pb.DISP_PCB_BOT)
+    g["oled_pins"] = union(box(p["x"] - 0.32, p["x"] + 0.32, p["y"] - 0.32, p["y"] + 0.32,
+                               mt + J6_H - OLED_PIN_IN, pb.DISP_PCB_BOT - OLED_HDR_T) for p in j6)
     # 心拍センサー: 基板の真下に 2.54 mm ピンヘッダで吊る（樹脂スペーサー 2.5 mm）。線はない。
     # ピンはセンサーの部品面（下）で面一に切る
     s_top = pb.SENS_FLOOR + pb.SENSOR["h"]
@@ -227,7 +221,7 @@ COLORS = {
     "main_pcb": (0.08, 0.36, 0.22), "uwb_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30),
     "xiao": (0.12, 0.42, 0.27), "xiao_metal": (0.78, 0.79, 0.82), "drv": (0.17, 0.27, 0.62), "chips": (0.08, 0.08, 0.09),
     "resistors": (0.10, 0.10, 0.10), "capacitors": (0.72, 0.58, 0.38), "sockets": (0.10, 0.10, 0.11), "headers": (0.10, 0.10, 0.11), "uwb_pins": (0.86, 0.70, 0.30), "drv_pins": (0.86, 0.70, 0.30),
-    "jst": (0.93, 0.91, 0.84), "sens_header": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
+    "jst": (0.93, 0.91, 0.84), "oled_header": (0.10, 0.10, 0.11), "oled_pins": (0.86, 0.70, 0.30), "sens_header": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
     "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_sig": (0.95, 0.75, 0.10), "wire_lra": (0.25, 0.45, 0.85),
     "dwm_pcb": (0.15, 0.30, 0.25), "dwm_can": (0.80, 0.81, 0.84), "uwb_antenna": (0.90, 0.35, 0.30),
     "spacers": (0.70, 0.71, 0.74),
