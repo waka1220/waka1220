@@ -3,13 +3,13 @@
 
     python watch.py            # out/ に STEP / STL / GLB を書き出す
 
-座標: X = バンドの方向（12 時 ↔ 6 時）, Y = 腕に沿う方向（-Y が USB-C 側）, Z = 上（画面側）。
+座標: X = バンドの方向（12 時 ↔ 6 時）, Y = 腕に沿う方向（USB-C は +X の端面）, Z = 上（画面側）。
 Z = 0 が裏ぶたの面（手首側）。センサーの台座だけ Z < 0 に出っ張る。
 石型（pebble.py）からの変更:
   - Apple Watch バンド（44/45/49 mm 用）をはめるスライド溝を、ケースの両端に直接開ける
   - 心拍センサーのチップを裏の台座の面と同じ高さまで出して、肌に直接当てる
-  - 画面（OLED）を 90° 回して、長い辺をバンドの方向に向けた
-  - 電池は裏ぶたの上（メイン基板の下）、XIAO と DWM3000 はメイン基板の上。UWB の子基板はやめて DWM3000 をメイン基板に直付け
+  - 画面（OLED）はガラスの長辺を腕の方向（Y）に向けて、横長に見える向き
+  - 電池は裏ぶたの上（メイン基板の下）、XIAO と DWM3000 はメイン基板の上。UWB の子基板はやめて DWM3000 をメイン基板に直付け。電池は -Y 側の列、センサーと LRA は +Y 側の列。DWM3000 は長辺を X にしてアンテナを +X（USB 側）の角へ
   - USB-C は +X の端面（バンドの溝の上）。上下の分割はほぼ真ん中
 寸法のうち「要実測」は手元の実物を測って書き換える。
 """
@@ -44,22 +44,22 @@ END_WALL = OUT_X / 2 - IN_X / 2           # 両端の壁の厚み（溝 3.4 + �
 # --- メイン基板（KiCad で外形を作り直す）
 MB_Z0, MB_T = 6.8, 1.0
 MB_TOP = MB_Z0 + MB_T
-POSTS = [(-16.8, 10.0), (16.8, 10.0)]     # M2 ねじの支柱（電池の両わき、両端の壁に付ける）
+POSTS = [(-8.0, 1.8), (16.8, 1.8)]        # M2 ねじの支柱（電池の列とセンサーの列の間）
 POST_R, POST_PILOT, POST_PILOT_DEPTH = 1.6, 1.6, 4.5
 
 # --- 裏ぶたの上（メイン基板の下）: +Y 側に電池、-Y 側に心拍センサーと LRA
 BATT = dict(l=30.0, w=20.0, h=4.0)        # LiPo 402030（200 mAh 前後）。長辺を X 方向。厚さ 5 mm まで入る
-BATT_Y0 = 0.6                             # 電池の -Y 端
+BATT_Y0 = -20.6                           # 電池の -Y 端（電池は -Y 側の列）
 FOAM_T = 1.0                              # 電池の上の断熱フォーム（5 mm 厚の電池なら外す）
 SENSOR = dict(l=21.0, w=16.0)             # MAX30102 黒基板 (x, y)。要実測
 SENS_PCB_T = 1.6
 SENS_CHIP = (5.6, 3.3, 1.55)              # MAX30102 本体 (x, y, 高さ)。基板の裏（肌側）の真ん中にあるとして置く。要実測
 SENS_PARTS_H = 0.75                       # 基板の裏の、チップ以外の部品の高さ（要実測）
-SENS_C = (-5.7, -12.2)                    # センサー基板の中心
+SENS_C = (-5.7, 12.2)                     # センサー基板の中心（センサーと LRA は +Y 側の列）
 PAD_H = 0.8                               # 裏の台座の出っ張り（肌に押し当てて外の光を遮る）
 PAD_FLOOR = 0.7                           # 台座の部分の床の厚み
 LRA_D, LRA_H, LRA_FLOOR = 10.0, 4.0, 1.0
-LRA_C = (10.9, -12.2)
+LRA_C = (10.9, 12.2)
 
 # --- メイン基板の上
 XIAO = dict(l=21.0, w=17.8, h=4.5)        # 長辺を X、USB-C を +X の端面（バンドの溝の上）へ
@@ -68,26 +68,26 @@ XIAO_CY = -10.1                           # 内側の角の丸みに当たらな
 USB_OVERHANG = 0.8
 USB_HOLE = (9.8, 4.0)
 USB_CB = (12.6, 6.8)                      # プラグ根元が入る座ぐり (幅, 高さ)。下の溝との間に 1 mm 残す
-DWM = dict(l=23.0, w=13.0, h=2.9)         # DWM3000 をメイン基板に直付け。長辺を Y、アンテナ側 10 mm を -Y へ
+DWM = dict(l=23.0, w=13.0, h=2.9)         # DWM3000 をメイン基板に直付け。長辺を X、アンテナ側 10 mm を +X の端へ
 DWM_ANT = 10.0
-DWM_X0, DWM_Y0 = -17.6, -19.6             # -X 端, -Y 端（アンテナの先）
+DWM_X0, DWM_Y0 = -5.1, 3.9                # -X 端, -Y 端
 J6_H = 5.0                                # 画面用の低背ピンソケット（1x4, 2.54 mm）
-J3 = dict(x=-10.0, y=8.0, l=6.0, w=4.5, h=6.0)   # 電池コネクタ JST PH（縦型）
+J3 = dict(x=-10.0, y=15.0, l=6.0, w=4.5, h=6.0)   # 電池コネクタ JST PH（縦型）
 SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、+Y の壁ぎわ
 SW_ACT, SW_TRAVEL = (1.3, 1.55), 1.5
 SW_X = 6.0
 SW_RECESS = (9.0, 4.0)                    # 指先でレバーに届くくぼみ (幅, 高さ)。奥は壁の内側 1 mm まで
 
-# --- 画面 0.96" OLED（90° 回した: ガラスの長辺が X、ピン列は +Y 側）
-DISP_PCB = (27.3, 27.8, 1.2)              # 基板 (x, y, 厚み)
-DISP_GLASS = (26.7, 19.3, 1.5)            # ガラス (x, y, 厚み)
-DISP_GLASS_OFS = -2.5                     # ガラス中心の基板中心からのずれ（ピンと反対の -Y へ）
+# --- 画面 0.96" OLED（ガラスの長辺が Y = 腕の方向で横長に見える。ピン列は -X 側）
+DISP_PCB = (27.8, 27.3, 1.2)              # 基板 (x, y, 厚み)
+DISP_GLASS = (19.3, 26.7, 1.5)            # ガラス (x, y, 厚み)
+DISP_GLASS_OFS = 2.5                      # ガラス中心の基板中心からのずれ（ピンと反対の +X へ）
 DISP_BACK = 1.2                           # 基板裏の部品の高さ
 DISP_HDR = 2.5                            # ピンヘッダの樹脂の厚み（基板の下）
 DISP_Y = 0.0
 DISP_RECESS = 1.0                         # ガラス上面を外の面から下げる深さ
 DH_LIP, DH_T = 1.2, 1.2                   # 押さえ枠
-DH_SCREWS = [(0.0, -16.6), (12.0, 16.4), (-12.0, 16.4)]   # 押さえ枠のねじ（M2×4）
+DH_SCREWS = [(-6.0, -16.3), (-6.0, 16.3), (15.8, 0.0)]    # 押さえ枠のねじ（M2×4）
 
 OUT = Path(__file__).parent / "out"
 
@@ -137,9 +137,9 @@ shell = outer.cut(inner)
 # ============================================================
 DISP_PCB_BOT = INNER_TOP_Z - DISP_PCB[2]
 g_top = H - DISP_RECESS
-g_cy = DISP_Y + DISP_GLASS_OFS
+g_cx, g_cy = DISP_GLASS_OFS, DISP_Y
 assert abs(DISP_PCB_BOT + DISP_PCB[2] + DISP_GLASS[2] - g_top) < 1e-6, "ガラスの高さが合わない"
-disp_win = (box(-DISP_GLASS[0] / 2 - 0.2, DISP_GLASS[0] / 2 + 0.2, g_cy - DISP_GLASS[1] / 2 - 0.2, g_cy + DISP_GLASS[1] / 2 + 0.2,
+disp_win = (box(g_cx - DISP_GLASS[0] / 2 - 0.2, g_cx + DISP_GLASS[0] / 2 + 0.2, g_cy - DISP_GLASS[1] / 2 - 0.2, g_cy + DISP_GLASS[1] / 2 + 0.2,
                 INNER_TOP_Z - 0.1, H + 1).edges("|Z").fillet(0.5))
 shell = shell.cut(disp_win)
 # 押さえ枠の下穴（φ1.6、深さ 2.0。天板は 2.5 mm）
@@ -188,7 +188,7 @@ lip = (rrect(IN_X, IN_Y, IN_R, SPLIT_Z, SPLIT_Z + LIP_H, grow=-LIP_GAP)
        .cut(rrect(IN_X, IN_Y, IN_R, SPLIT_Z - 2, SPLIT_Z + LIP_H + 1, grow=-LIP_GAP - LIP_T)))
 xx0 = XIAO_X1 - XIAO["l"]
 lip_keepout = [box(xx0 - 0.3, XIAO_X1 + 1.5, XIAO_CY - XIAO["w"] / 2 - 0.3, XIAO_CY + XIAO["w"] / 2 + 0.3, MB_TOP - 0.1, 30),
-               box(DWM_X0 - 1.5, DWM_X0 + DWM["w"] + 0.3, DWM_Y0 - 1.5, DWM_Y0 + DWM["l"] + 0.3, MB_TOP - 0.1, 30),
+               box(DWM_X0 - 0.3, DWM_X0 + DWM["l"] + 1.5, DWM_Y0 - 0.3, DWM_Y0 + DWM["w"] + 0.3, MB_TOP - 0.1, 30),
                box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, IN_Y / 2 - SW_BODY[1] - 0.4, 50, MB_TOP - 0.1, 30)]
 for k in lip_keepout:
     lip = lip.cut(k)
@@ -206,14 +206,14 @@ bottom = bottom.cut(box(SENS_C[0] - SENS_CHIP[0] / 2 - 0.3, SENS_C[0] + SENS_CHI
                     .edges("|Z").fillet(0.5))
 # --- LRA ポケット
 bottom = bottom.cut(cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(*LRA_C).circle(LRA_D / 2 + 0.2).extrude(FLOOR))
-# --- メイン基板の支柱と、壁ぞいの受け（両端と -Y の壁）
+# --- メイン基板の支柱と、壁ぞいの受け（両端と +Y の壁。-Y 側は電池とフォームがあるので付けない）
 for px, py in POSTS:
     bottom = bottom.union(cq.Workplane("XY").workplane(offset=FLOOR - 0.5).center(px, py).circle(POST_R).extrude(MB_Z0 - FLOOR + 0.5))
     bottom = bottom.cut(cq.Workplane("XY").workplane(offset=MB_Z0 - POST_PILOT_DEPTH).center(px, py)
                         .circle(POST_PILOT / 2).extrude(POST_PILOT_DEPTH + 0.1))
 ledge = (box(-IN_X / 2 - 0.5, -IN_X / 2 + 1.0, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z0 - 1.0, MB_Z0)
          .union(box(IN_X / 2 - 1.0, IN_X / 2 + 0.5, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z0 - 1.0, MB_Z0))
-         .union(box(-IN_X / 2 + 1, IN_X / 2 - 1, -IN_Y / 2 - 0.5, -IN_Y / 2 + 1.0, MB_Z0 - 1.0, MB_Z0)))
+         .union(box(-IN_X / 2 + 1, IN_X / 2 - 1, IN_Y / 2 - 1.0, IN_Y / 2 + 0.5, MB_Z0 - 1.0, MB_Z0)))
 bottom = bottom.union(ledge)
 
 # ============================================================
@@ -221,15 +221,18 @@ bottom = bottom.union(ledge)
 # ============================================================
 dx, dy0, dy1 = DISP_PCB[0] / 2, DISP_Y - DISP_PCB[1] / 2, DISP_Y + DISP_PCB[1] / 2
 DH_Z0 = DISP_PCB_BOT - DH_T
+hdr_x = -DISP_PCB[0] / 2 + 1.3          # OLED ピン列の中心（-X 側）
 disp_holder = (box(-dx - 0.1, dx + 0.1, dy0 - 0.1, dy0 + DH_LIP, DH_Z0, DISP_PCB_BOT)          # -Y のふち
-               .union(box(-dx - 0.1, -dx + DH_LIP, dy0 - 0.1, dy1 + 0.1, DH_Z0, DISP_PCB_BOT))  # -X
-               .union(box(dx - DH_LIP, dx + 0.1, dy0 - 0.1, dy1 + 0.1, DH_Z0, DISP_PCB_BOT)))   # +X
+               .union(box(-dx - 0.1, dx + 0.1, dy1 - DH_LIP, dy1 + 0.1, DH_Z0, DISP_PCB_BOT))  # +Y のふち
+               .union(box(dx - DH_LIP, dx + 0.1, dy0 - 0.1, dy1 + 0.1, DH_Z0, DISP_PCB_BOT)))   # +X のふち（ピンのある -X は開ける）
 ears = []
-for (ex0, ex1), (ly0, ly1), (ty0, ty1) in [((-4.0, 4.0), (-18.6, dy0 + DH_LIP), (-18.6, dy0 - 0.2)),
-                                           ((10.0, dx + 0.1), (dy1 - DH_LIP, 18.4), (dy1 + 0.2, 18.4)),
-                                           ((-dx - 0.1, -10.0), (dy1 - DH_LIP, 18.4), (dy1 + 0.2, 18.4))]:
-    ears.append(box(ex0, ex1, ly0, ly1, DH_Z0, DISP_PCB_BOT))          # 基板の下を通る部分
-    ears.append(box(ex0, ex1, ty0, ty1, DH_Z0, INNER_TOP_Z))           # 基板の外で天井まで立ち上がる部分
+for (ex0, ex1), (ey0, ey1), low, tall in [
+        ((-10.0, -2.0), (-18.4, dy0 + DH_LIP), (dy0 - 0.1, dy0 + DH_LIP), (-18.4, dy0 - 0.2)),
+        ((-10.0, -2.0), (dy1 - DH_LIP, 18.4), (dy1 - DH_LIP, dy1 + 0.1), (dy1 + 0.2, 18.4))]:
+    ears.append(box(ex0, ex1, *low, DH_Z0, DISP_PCB_BOT))
+    ears.append(box(ex0, ex1, *tall, DH_Z0, INNER_TOP_Z))
+ears.append(box(dx - DH_LIP, 17.6, -4.0, 4.0, DH_Z0, DISP_PCB_BOT))       # +X の耳: 基板の下
+ears.append(box(dx + 0.2, 17.6, -4.0, 4.0, DH_Z0, INNER_TOP_Z))           # 基板の外で天井まで
 for e in ears:
     disp_holder = disp_holder.union(e)
 disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(1.15).extrude(10).translate((0, 0, DH_Z0 - 1)))
@@ -238,18 +241,17 @@ disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(1.
 # 部品のダミー
 # ============================================================
 xy0 = -IN_Y / 2 + 0.1
-ant_y1 = DWM_Y0 + DWM_ANT
+ant_x0 = DWM_X0 + DWM["l"] - DWM_ANT
 mainboard = (rrect(IN_X, IN_Y, IN_R, MB_Z0, MB_TOP, grow=-0.3)
-             .cut(box(-big, DWM_X0 + DWM["w"] + 0.3, -big, ant_y1, MB_Z0 - 1, MB_TOP + 1))   # アンテナの下は切り欠く
+             .cut(box(ant_x0 - 0.3, big, DWM_Y0 - 0.3, DWM_Y0 + DWM["w"] + 0.3, MB_Z0 - 1, MB_TOP + 1))   # アンテナの下は切り欠く
              .cut(cq.Workplane("XY").pushPoints(POSTS).circle(1.1).extrude(5).translate((0, 0, MB_Z0 - 1))))
-hdr_y = DISP_Y + DISP_PCB[1] / 2 - 1.3          # OLED ピン列の中心
 parts = {
     "mainboard": mainboard,
     "xiao": box(xx0, XIAO_X1, XIAO_CY - XIAO["w"] / 2, XIAO_CY + XIAO["w"] / 2, MB_TOP, MB_TOP + XIAO["h"])
             .union(box(XIAO_X1 - 7.5, XIAO_X1 + USB_OVERHANG, XIAO_CY - 4.5, XIAO_CY + 4.5, MB_TOP + 1.0, MB_TOP + 1.0 + 3.2)),
-    "uwb": box(DWM_X0, DWM_X0 + DWM["w"], ant_y1, DWM_Y0 + DWM["l"], MB_TOP, MB_TOP + DWM["h"]),
-    "uwb_antenna": box(DWM_X0, DWM_X0 + DWM["w"], DWM_Y0, ant_y1, MB_TOP, MB_TOP + DWM["h"]),
-    "oled_socket": box(-5.08 - 1.27, 5.08 + 1.27, hdr_y - 1.25, hdr_y + 1.25, MB_TOP, MB_TOP + J6_H),
+    "uwb": box(DWM_X0, ant_x0, DWM_Y0, DWM_Y0 + DWM["w"], MB_TOP, MB_TOP + DWM["h"]),
+    "uwb_antenna": box(ant_x0, DWM_X0 + DWM["l"], DWM_Y0, DWM_Y0 + DWM["w"], MB_TOP, MB_TOP + DWM["h"]),
+    "oled_socket": box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08 - 1.27, DISP_Y + 5.08 + 1.27, MB_TOP, MB_TOP + J6_H),
     "batt_conn": box(J3["x"] - J3["l"] / 2, J3["x"] + J3["l"] / 2, J3["y"] - J3["w"] / 2, J3["y"] + J3["w"] / 2, MB_TOP, MB_TOP + J3["h"]),
     "switch": box(SW_X - SW_BODY[0] / 2, SW_X + SW_BODY[0] / 2, SW_Y1 - SW_BODY[1], SW_Y1, SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
               .union(box(SW_X - SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_X + SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_Y1 - 0.01, SW_Y1 + SW_ACT[1],
@@ -264,10 +266,10 @@ parts = {
                          SENS_C[1] + SENS_CHIP[1] / 2, CHIP_FACE, SENS_ZB)),
     "lra": cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(*LRA_C).circle(LRA_D / 2).extrude(LRA_H),
     "display": box(-dx, dx, dy0, dy1, DISP_PCB_BOT, INNER_TOP_Z)
-               .union(box(-dx + 1.6, dx - 1.6, dy0 + 1.6, hdr_y - 2.0, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))
-               .union(box(-DISP_GLASS[0] / 2, DISP_GLASS[0] / 2, g_cy - DISP_GLASS[1] / 2, g_cy + DISP_GLASS[1] / 2,
+               .union(box(hdr_x + 2.0, dx - 1.6, dy0 + 1.6, dy1 - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))
+               .union(box(g_cx - DISP_GLASS[0] / 2, g_cx + DISP_GLASS[0] / 2, g_cy - DISP_GLASS[1] / 2, g_cy + DISP_GLASS[1] / 2,
                           INNER_TOP_Z, g_top - 0.01))
-               .union(box(-5.08 - 1.27, 5.08 + 1.27, hdr_y - 1.25, hdr_y + 1.25, DISP_PCB_BOT - DISP_HDR, DISP_PCB_BOT)),
+               .union(box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08 - 1.27, DISP_Y + 5.08 + 1.27, DISP_PCB_BOT - DISP_HDR, DISP_PCB_BOT)),
 }
 printed = {"shell_top": top, "shell_bottom": bottom, "disp_holder": disp_holder}
 
