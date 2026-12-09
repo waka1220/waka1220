@@ -137,7 +137,7 @@ with schemdraw.Drawing(show=False) as d:
     bx, by = -1.0, -11.0
     d += (bt := elm.BatteryCell().at((bx, by)).up())
     bt_top = bt.end
-    d += elm.Label().at((bx - 2.3, by + 1.1)).label("BT1  LiPo 3.7V\n402030 250mAh", fontsize=10)
+    d += elm.Label().at((bx - 2.3, by + 1.1)).label("BT1  LiPo 3.7V\n402030 200mAh", fontsize=10)
     d += elm.Ground().at((bx, by))
     d += elm.Switch().at(bt_top).right().label("SW1 slide", fontsize=10)
     d += elm.Dot()

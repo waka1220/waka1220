@@ -333,7 +333,7 @@ def build():
           "15": "VBAT_SW", "16": "GND"}
     for n, net in u1.items():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
-    s.text("U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to UWB board:\nUWB_CS has a 10k pull-up on the UWB board so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back. Charging works only when SW1 is ON\nMOD: XIAO charger ISET resistor 2.7k -> 8.2k (~120mA = 0.5C)", 48.26, 93.98)
+    s.text("U.FL: 2.4GHz FPC antenna\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to UWB board:\nUWB_CS has a 10k pull-up on the UWB board so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back. Charging works only when SW1 is ON\nMOD: XIAO charger ISET resistor 2.7k -> 10k (~100mA = 0.5C of 200mAh)", 48.26, 93.98)
 
     # ---- J1 MAX30102 module (black board, 7 pins)
     s.place("Connector_Generic:Conn_01x07", "J1", "MAX30102_module", 142.24, 55.88,
