@@ -101,36 +101,26 @@ def wire_color(net):
     return "wire_red" if net in ("+3V3", "VBAT_SW", "VBAT_RAW") else "wire_black" if net == "GND" else "wire_sig"
 
 
+J6_H = 4.25                              # JST SH 縦型（BM04B-SRSS-TB）の高さ
+
+
 def wire_routes(gm, mt):
     """線の通り道。直交の折れ線で、高さ（z）をずらして交差させる。
     ケース・部品との干渉は check() で確認している"""
     pad = {(p["ref"], p["num"]): p for p in gm["pads"]}
     w = {"wire_red": [], "wire_black": [], "wire_sig": [], "wire_lra": []}
 
-    # J1 → MAX30102。センサーは基板の真下（底面のポケット）で部品面を下に向けている。
-    # ピン列が J1 の真下に来るので、線は基板の裏からまっすぐ下ろすだけ
-    s_top = pb.SENS_FLOOR + pb.SENSOR["h"]
-    for n in "1234567":
-        p = pad[("J1", n)]
-        if p["net"]:
-            w[wire_color(p["net"])].append([(p["x"], p["y"], MAIN_Z0), (p["x"], p["y"], s_top)])
-
-    # J6 → OLED（画面モジュール裏、x=-4.4 のピン列 GND VCC SCL SDA）。電池（上面 z=17）の上を越える
+    # J6（Qwiic 縦型コネクタ）→ OLED。両端コネクタの Qwiic ケーブルの片側を OLED のピンにはんだ付けしたもの。
+    # 抜けば上シェルを外せる。OLED のピン列は x=-4.4 に GND VCC SCL SDA、Qwiic は GND 3V3 SDA SCL
     dz_ = pb.DISP_PCB_BOT                                  # ピンは基板を貫通しているので、基板の裏まで
-    for k in range(4):
-        p = pad[("J6", str(k + 1))]
-        y_o, z = -3.81 + 2.54 * k, 17.6 + 0.7 * k
-        w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_o, z),
+    j6 = body(gm, "J6")
+    j6_top, j6_y = mt + J6_H, (j6["y0"] + j6["y1"]) / 2
+    to_oled = {"1": -3.81, "2": -1.27, "3": 3.81, "4": 1.27}
+    for k, n in enumerate("1234"):
+        p = pad[("J6", n)]
+        y_o, z = to_oled[n], 13.4 + 0.7 * k
+        w[wire_color(p["net"])].append([(p["x"], j6_y, j6_top), (p["x"], j6_y, z), (p["x"], y_o, z),
                                         (-4.4, y_o, z), (-4.4, y_o, dz_)])
-
-    # SW1 → スライドスイッチ（上シェルの受け台、背面 x=-29.3。1 = VBAT_SW、2 = 共通 = VBAT_RAW）。電池の上を越える
-    sw = pb.parts["switch"].val().BoundingBox()
-    sw_x, sw_z = sw.xmax, (sw.zmin + sw.zmax) / 2
-    for lvl, (n, y_t) in enumerate((("1", -1.5), ("2", 0.0))):
-        p = pad[("SW1", n)]
-        z = 17.6 + 0.7 * lvl
-        w[wire_color(p["net"])].append([(p["x"], p["y"], mt), (p["x"], p["y"], z), (p["x"], y_t, z),
-                                        (sw_x + 1.0, y_t, z), (sw_x + 1.0, y_t, sw_z), (sw_x, y_t, sw_z)])
 
     # 電池 → J3。電池（XIAO の上）の -y の端から出て、すぐ横の J3 に上から刺さる
     by = -pb.BATT["l"] / 2
@@ -188,7 +178,16 @@ def build():
     j3 = body(gm, "J3")
     g["sockets"] = union(socks)
     g["headers"] = union(hdrs)
-    g["jst"] = box(j3["x0"], j3["x1"], j3["y0"], j3["y1"], mt, mt + 6.0)
+    j6 = body(gm, "J6")
+    g["jst"] = box(j3["x0"], j3["x1"], j3["y0"], j3["y1"], mt, mt + 6.0).union(
+        box(j6["x0"] + 0.4, j6["x1"] - 0.4, j6["y0"] + 0.3, j6["y1"], mt, mt + J6_H))
+    # 心拍センサー: 基板の真下に 2.54 mm ピンヘッダで吊る（樹脂スペーサー 2.5 mm）。線はない。
+    # ピンはセンサーの部品面（下）で面一に切る
+    s_top = pb.SENS_FLOOR + pb.SENSOR["h"]
+    hp = [p for p in gm["pads"] if p["ref"] == "J1"]
+    g["sens_header"] = box(min(p["x"] for p in hp) - 1.27, max(p["x"] for p in hp) + 1.27,
+                           min(p["y"] for p in hp) - 1.27, max(p["y"] for p in hp) + 1.27, s_top, MAIN_Z0)
+    g["sens_pins"] = union(box(p["x"] - 0.32, p["x"] + 0.32, p["y"] - 0.32, p["y"] + 0.32, pb.SENS_FLOOR + 0.1, mt + 1.0) for p in hp)
     pins, dpins = [], []
     for p in gu["pads"]:
         if p["ref"] in ("P1", "P2"):
@@ -225,7 +224,7 @@ COLORS = {
     "main_pcb": (0.08, 0.36, 0.22), "uwb_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30),
     "xiao": (0.12, 0.42, 0.27), "xiao_metal": (0.78, 0.79, 0.82), "drv": (0.17, 0.27, 0.62), "chips": (0.08, 0.08, 0.09),
     "resistors": (0.10, 0.10, 0.10), "capacitors": (0.72, 0.58, 0.38), "sockets": (0.10, 0.10, 0.11), "headers": (0.10, 0.10, 0.11), "uwb_pins": (0.86, 0.70, 0.30), "drv_pins": (0.86, 0.70, 0.30),
-    "jst": (0.93, 0.91, 0.84),
+    "jst": (0.93, 0.91, 0.84), "sens_header": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
     "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_sig": (0.95, 0.75, 0.10), "wire_lra": (0.25, 0.45, 0.85),
     "dwm_pcb": (0.15, 0.30, 0.25), "dwm_can": (0.80, 0.81, 0.84), "uwb_antenna": (0.90, 0.35, 0.30),
     "spacers": (0.70, 0.71, 0.74),
@@ -241,6 +240,8 @@ def check(g):
     ok = True
     for gn, gs in g.items():
         for on, os_ in others.items():
+            if (gn, on) == ("sens_pins", "sensor"):        # ピンはセンサーの穴を通っている（意図どおり）
+                continue
             r = gs.intersect(os_)
             v = r.val().Volume() if r.solids().size() else 0.0
             if v > 0.01:

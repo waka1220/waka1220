@@ -325,7 +325,7 @@ def build():
     j1 = {"1": "+3V3", "2": "SCL", "3": "SDA", "4": "PPG_INT", "5": "NC", "6": "NC", "7": "GND"}
     for n, net in j1.items():
         s.connect("J1", n, net, stub=10.16 if n == "1" else 5.08)
-    s.text("J1 pins: VIN SCL SDA INT IRD RD GND\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 71.12)
+    s.text("J1 pins: VIN SCL SDA INT IRD RD GND\nSensor hangs face-down under the board\non a 2.54mm header (2.5mm spacer).\nModule is flipped: check pin order!\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 78.74)
 
     # ---- J5 Adafruit DRV2605L Haptic Motor Controller (module)
     s.place("Connector_Generic:Conn_01x05", "J5", "Adafruit_DRV2605L", 152.4, 116.84,
@@ -336,12 +336,12 @@ def build():
     s.text("J5: Adafruit DRV2605L Haptic Motor Controller (#2305)\npins VIN GND SCL SDA IN (check silkscreen order)\nIN unused. EN is tied high on the module:\nuse I2C standby (MODE reg) to save power\nLRA VG1040003D wires go straight to the module's\nmotor + / - terminals (not via this board)", 139.7, 142.24)
 
     # ---- J6 0.96" I2C OLED (SSD1306, 0x3C)
-    s.place("Connector_Generic:Conn_01x04", "J6", "OLED_0.96_I2C", 205.74, 55.88,
-            fp="Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical")
-    j6 = {"1": "GND", "2": "+3V3", "3": "SCL", "4": "SDA"}
+    s.place("Connector_Generic:Conn_01x04", "J6", "OLED_Qwiic", 205.74, 55.88,
+            fp="Connector_JST:JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical")
+    j6 = {"1": "GND", "2": "+3V3", "3": "SDA", "4": "SCL"}             # Qwiic / STEMMA QT の並び
     for n, net in j6.items():
         s.connect("J6", n, net, stub=10.16 if n == "2" else 5.08)
-    s.text("J6: 0.96in OLED SSD1306 128x64, I2C 0x3C\npins GND VCC SCL SDA (some boards: VCC GND ...\ncheck silkscreen!)", 190.5, 68.58)
+    s.text("J6: JST SH 4-pin, Qwiic order GND 3V3 SDA SCL.\nOLED (SSD1306 0x3C) gets a Qwiic pigtail soldered to\nits pins GND VCC SCL SDA (some boards: VCC GND ...\ncheck silkscreen!). Unplug to open the case", 190.5, 74.93)
 
     # ---- J7 / J8 sockets for the UWB daughter board (2nd level, DWM3000)
     for ref, y, pins in [("J7", 101.6, {"1": "+3V3", "2": "GND", "3": "UWB_SCK", "4": "UWB_MISO"}),
@@ -365,11 +365,11 @@ def build():
     # J3 pins face left by default -> put labels to the left
     s.connect("J3", "1", "VBAT_RAW", stub=5.08)
     s.connect("J3", "2", "GND", stub=5.08)
-    s.place("Switch:SW_SPDT", "SW1", "C&K_PCM12", 58.42, 152.4, fp="Connector_PinHeader_1.27mm:PinHeader_1x03_P1.27mm_Vertical")
+    s.place("Switch:SW_SPDT", "SW1", "C&K_PCM12", 58.42, 152.4, fp="Button_Switch_SMD:SW_SPDT_PCM12")
     s.connect("SW1", "2", "VBAT_RAW", stub=5.08)
     s.connect("SW1", "1", "VBAT_SW", stub=5.08)
     s.connect("SW1", "3", "NC")
-    s.text("SW1: mounted in top shell next to USB-C,\nwired to these 3 pads (pin 3 unused)", 45.72, 142.24)
+    s.text("SW1: soldered on the main board's underside at the\nflat end; lever pokes out under USB-C (pin 3 unused)", 45.72, 142.24)
 
     s.place("Device:R", "R4", "220k", 30.48, 172.72, fp=FP_R)
     s.connect("R4", "1", "VBAT_SW")

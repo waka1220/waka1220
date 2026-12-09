@@ -87,7 +87,7 @@ class Board:
     def slot(self, x0, x1, y0, y1):
         self.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], cut=True)
 
-    def fp(self, lib, name, ref, value, x, y, angle=0, libdir=None):
+    def fp(self, lib, name, ref, value, x, y, angle=0, libdir=None, back=False):
         f = pcbnew.FootprintLoad(str(libdir or FP / f"{lib}.pretty"), name)
         assert f is not None, (lib, name)
         f.SetFPID(pcbnew.LIB_ID(lib, name))
@@ -104,6 +104,8 @@ class Board:
             if n and not n.startswith("unconnected"):
                 p.SetNet(self.net(n))
         self.b.Add(f)
+        if back:                                   # 基板の裏に付ける（ボードに載せてから裏返す）
+            f.Flip(f.GetPosition(), False)
         return f
 
     def hole(self, ref, x, y):
@@ -145,7 +147,7 @@ class Board:
                     front=p.IsOnLayer(pcbnew.F_Cu), back=p.IsOnLayer(pcbnew.B_Cu)))
             xs, ys = [], []
             for it in f.GraphicalItems():
-                if it.GetLayer() == pcbnew.F_Fab and it.GetClass() != "PCB_TEXT" and it.GetClass() != "FP_TEXT":
+                if it.GetLayer() in (pcbnew.F_Fab, pcbnew.B_Fab) and it.GetClass() != "PCB_TEXT" and it.GetClass() != "FP_TEXT":
                     bb = it.GetBoundingBox()
                     for v in (pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop()), pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom())):
                         cx, cy = cad(v)
@@ -153,11 +155,16 @@ class Board:
                         ys.append(cy)
             if xs:
                 bodies.append(dict(ref=ref, value=f.GetValue(), fp=str(f.GetFPID().GetLibItemName()),
-                                   x0=min(xs), x1=max(xs), y0=min(ys), y1=max(ys), angle=f.GetOrientationDegrees()))
+                                   x0=min(xs), x1=max(xs), y0=min(ys), y1=max(ys), angle=f.GetOrientationDegrees(),
+                                   back=f.IsFlipped()))
         return dict(outline=self.outline, cutouts=self.cutouts, holes=self.holes, pads=pads, bodies=bodies, thickness=BOARD_T)
 
 
 # ------------------------------------------------------------------
+SW_POS = (-30.0, 0.0, -90)     # 電源スイッチ（裏）: 中心 x, y, 角度。レバーを平らな端（-x）へ
+J6_POS = (-1.5, 11.5)           # OLED 用 Qwiic コネクタ（縦型）
+
+
 def main_board():
     nets = netmap(HERE / "pebble.kicad_sch")
     bd = Board(HERE / "pebble.kicad_pcb", nets)
@@ -182,9 +189,9 @@ def main_board():
     bd.fp("Resistor_SMD", "R_0603_1608Metric", "R4", "220k", -26, -12, 90)
     bd.fp("Resistor_SMD", "R_0603_1608Metric", "R5", "220k", -24, -12, 90)
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C4", "100n", -22, -12, 90)
-    bd.fp("Connector_PinHeader_1.27mm", "PinHeader_1x03_P1.27mm_Vertical", "SW1", "to_switch", -17, 17.5, 90)
+    bd.fp("Button_Switch_SMD", "SW_SPDT_PCM12", "SW1", "C&K_PCM12", SW_POS[0], SW_POS[1], SW_POS[2], back=True)   # 裏・平らな端
     bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x07_P2.54mm_Vertical", "J1", "MAX30102_wires", -7.8, 7.62, 0)    # 真下（底面）のセンサーのピン列の上
-    bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x04_P2.54mm_Vertical", "J6", "OLED_wires", -8.4, -18, 90)
+    bd.fp("Connector_JST", "JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical", "J6", "OLED_Qwiic", J6_POS[0], J6_POS[1], 0)
     bd.fp("Connector_JST", "JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical", "J3", "LiPo", -14, -17.8, 0)        # 電池は XIAO の上。-y の端から線が出る
     bd.fp("Connector_PinHeader_2.54mm", "PinHeader_1x05_P2.54mm_Vertical", "J5", "Adafruit_DRV2605L", -3.1, 5.08, 0)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical", "J7", "UWB_socket", SOCK_X0, SOCK_Y, 90)
@@ -195,7 +202,7 @@ def main_board():
     bd.text("LRA", 27.3, 0, 0.8, 90)
     bd.text("UWB", 9, 14.3, 0.8)
     bd.text("SENSOR", -7.8, 9.9, 0.8)
-    bd.text("OLED", -5.2, -20.3, 0.8)
+    bd.text("OLED", J6_POS[0], J6_POS[1] + 3.4, 0.8)
     bd.text("DRV2605L", 8, 0, 1.0, layer=pcbnew.F_Fab)
     bd.rect(-4.6, 21.2, -8.9, 8.9)                        # Adafruit DRV2605L モジュールの位置
     bd.rect(*UWB_RECT[:2], -UWB_RECT[2], UWB_RECT[2], layer=pcbnew.Dwgs_User)   # 2 段目の UWB 子基板

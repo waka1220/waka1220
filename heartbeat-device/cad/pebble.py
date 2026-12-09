@@ -52,12 +52,13 @@ USB_OVERHANG = 0.8                         # XIAO の USB-C が基板端から�
 USB_HOLE = (9.8, 4.0)                      # レセプタクルが通る穴 (幅, 高さ)
 USB_CB = (12.6, 7.2, 0.8)                  # プラグ根元が入る外側の座ぐり (幅, 高さ, 深さ)
 XIAO_POS = (-X_FLAT + END_WALL + 0.1, 8.0) # (x 開始 = 基板の USB 側の端, z 下面)
-# 電源スイッチ C&K PCM12（横向きスライド）を USB-C の上、同じ端面に出す
+# 電源スイッチ C&K PCM12（横向きスライド）はメイン基板の裏、平らな端にはんだ付けし、USB-C の下から端面に出す（線なし）
 SW_BODY = (6.7, 2.6, 1.4)                  # 本体 (幅 y, 奥行き x, 高さ z)
 SW_ACT = (1.3, 1.55)                       # レバー (幅, 本体からの突き出し)
 SW_TRAVEL = 1.5                            # レバーの移動量
-SW_ZC = 17.3                               # スイッチ中心の高さ（上シェル側）
-SW_RECESS = (6.0, 3.6, 0.6)                # 爪をかけるための外側のくぼみ (幅, 高さ, 深さ)
+SW_X0 = -31.6                              # 本体のレバー側の面 = メイン基板の平らな端
+SW_ZC = 7.0 - 0.05 - SW_BODY[2] / 2        # スイッチ中心の高さ（基板の下面のパッドから下がる）
+SW_RECESS = (6.0, 2.3, 0.6)                # 爪をかけるための外側のくぼみ (幅, 高さ, 深さ)。USB-C の座ぐりと重ならない高さ
 DRV = dict(l=25.8, w=17.8, h=4.6)          # Adafruit DRV2605L Haptic Motor Controller (#2305, STEMMA QT 版)
 DRV_POS = (-4.6, 8.0)                      # モーター端子側を +x（LRA 側）に向ける
 BATT = dict(l=30.0, w=20.0, h=4.0)         # LiPo 402030 (~250mAh)
@@ -185,9 +186,9 @@ shell = shell.cut(usb_hole).cut(usb_cb)
 # 電源スイッチのスロット + 爪用のくぼみ
 sw_slot_w = SW_ACT[0] + SW_TRAVEL + 0.6
 sw_slot = box(-X_FLAT - 1, -X_FLAT + END_WALL + 0.5, -sw_slot_w / 2, sw_slot_w / 2,
-              SW_ZC - 0.9, SW_ZC + 0.9)
+              SW_ZC - 0.65, SW_ZC + 0.65)
 sw_rec = (box(-X_FLAT - 1, -X_FLAT + SW_RECESS[2], -SW_RECESS[0] / 2, SW_RECESS[0] / 2,
-              SW_ZC - SW_RECESS[1] / 2, SW_ZC + SW_RECESS[1] / 2).edges("|X").fillet(1.2))
+              SW_ZC + 0.6 - SW_RECESS[1], SW_ZC + 0.6).edges("|X").fillet(0.9))
 shell = shell.cut(sw_slot).cut(sw_rec)
 
 # 分割
@@ -221,15 +222,6 @@ for px, py in post_pts:
     bottom = bottom.union(cq.Workplane("XY").workplane(offset=WALL - 0.5)
                           .center(px, py).circle(2.0).extrude(TRAY_Z - WALL + 0.5))
 
-# --- 上シェル: スイッチの受け台（床 + 左右の壁。スライドの力を左右の壁で受ける）
-x_in = -X_FLAT + END_WALL
-sw_z0 = SW_ZC - SW_BODY[2] / 2
-cradle = (box(x_in - 0.2, x_in + SW_BODY[1] + 0.6, -SW_BODY[0] / 2 - 1.4, SW_BODY[0] / 2 + 1.4, sw_z0 - 0.9, sw_z0)
-          .union(box(x_in - 0.2, x_in + SW_BODY[1] + 0.6, SW_BODY[0] / 2 + 0.15, SW_BODY[0] / 2 + 1.4, sw_z0 - 0.9, sw_z0 + SW_BODY[2]))
-          .union(box(x_in - 0.2, x_in + SW_BODY[1] + 0.6, -SW_BODY[0] / 2 - 1.4, -SW_BODY[0] / 2 - 0.15, sw_z0 - 0.9, sw_z0 + SW_BODY[2])))
-cradle = cradle.intersect(outer)          # 外にはみ出さない
-top = top.union(cradle.cut(sw_slot))
-
 # ============================================================
 # 中板（別パーツ）
 # ============================================================
@@ -259,9 +251,9 @@ parts = {
     "drv2605": box(DRV_POS[0], DRV_POS[0] + DRV["l"], -DRV["w"] / 2, DRV["w"] / 2, DRV_POS[1], DRV_POS[1] + DRV["h"]),
     "battery": box(BATT_X[0], BATT_X[1], -BATT["l"] / 2, BATT["l"] / 2, BATT_Z0, BATT_Z0 + BATT["h"]),
     "lra":     cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(LRA_X, 0).circle(LRA_D / 2).extrude(LRA_H),
-    "switch":  box(-X_FLAT + END_WALL, -X_FLAT + END_WALL + SW_BODY[1], -SW_BODY[0] / 2, SW_BODY[0] / 2,
+    "switch":  box(SW_X0, SW_X0 + SW_BODY[1], -SW_BODY[0] / 2, SW_BODY[0] / 2,
                    SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
-               .union(box(-X_FLAT + END_WALL - SW_ACT[1], -X_FLAT + END_WALL + 0.01, -SW_ACT[0] / 2 - SW_TRAVEL / 2,
+               .union(box(SW_X0 - SW_ACT[1], SW_X0 + 0.01, -SW_ACT[0] / 2 - SW_TRAVEL / 2,
                           SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_ZC - 0.5, SW_ZC + 0.5)),
     "display": box(dx0, dx1, -dy, dy, DISP_PCB_BOT, g_top - DISP_GLASS[2])                           # 基板
                .union(box(dx0 + 2.5, dx1 - 1.6, -dy + 1.6, dy - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))  # 裏の部品（ふちは空いている）
