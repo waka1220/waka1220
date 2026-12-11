@@ -541,13 +541,13 @@ def build_watch():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
     s.text("U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to DWM3000:\nR6 pulls UWB_CS high so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known", 48.26, 93.98)
 
-    # ---- J1 MAX30102 module: 5 wires from the sensor (on the case back) up to the board
-    s.place("Connector_Generic:Conn_01x05", "J1", "MAX30102_wires", 142.24, 55.88,
-            fp="pebble:Wire_Pads_1x05_P2.0mm_SMD")
-    j1 = {"1": "+3V3", "2": "SCL", "3": "SDA", "4": "PPG_INT", "5": "GND"}
+    # ---- J1 MAX30102 module: low-profile round-pin socket on the board's back, the sensor's pins plug in from below
+    s.place("Connector_Generic:Conn_01x07", "J1", "MAX30102_socket", 142.24, 55.88,
+            fp="Connector_PinSocket_2.54mm:PinSocket_1x07_P2.54mm_Vertical")
+    j1 = {"1": "+3V3", "2": "SCL", "3": "SDA", "4": "PPG_INT", "5": "NC", "6": "NC", "7": "GND"}
     for n, net in j1.items():
         s.connect("J1", n, net, stub=10.16 if n == "1" else 5.08)
-    s.text("J1: 5 solder pads on the board's BACK (no header). Module pins VIN SCL SDA INT GND\n(IRD / RD unused). Sensor sits on the case back right under the board:\nsolder the wires to J1 first, then lay the sensor into its pocket.\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 76.2)
+    s.text("J1: single-row round-pin IC socket (~3 mm tall) on the board's BACK.\nModule pins VIN SCL SDA INT IRD RD GND (IRD / RD unused).\nThe sensor (face down on the case back) gets bare pins pointing up\nthat plug into J1. Module is flipped: check pin 1 end!\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 76.2)
 
     # ---- U2 DRV2605L (board back, above the LRA) + J5 LRA pads (back)
     s.place("Driver_Haptic:DRV2605LDGS", "U2", "DRV2605L", 152.4, 116.84, fp="Package_SO:VSSOP-10_3x3mm_P0.5mm",

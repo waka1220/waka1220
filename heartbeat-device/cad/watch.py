@@ -58,6 +58,8 @@ SENS_PCB_T = 1.6
 SENS_CHIP = (5.6, 3.3, 1.55)              # MAX30102 本体 (x, y, 高さ)。基板の裏（肌側）の真ん中にあるとして置く。要実測
 SENS_PARTS_H = 0.75                       # 基板の裏の、チップ以外の部品の高さ（要実測）
 SENS_C = (-5.7, 12.2)                     # センサー基板の中心（センサーと LRA は +Y 側の列）
+SENS_ROW_Y = 19.1                         # センサーのピン列（7 本、2.54 mm）の Y。センサーの +Y のふちから 1.1 mm。要実測
+SENS_SOCK_H = 3.0                         # 基板の裏の丸ピン IC ソケット（1 列 7 ピン）の高さ。要実測
 PAD_H = 0.8                               # 裏の台座の出っ張り（肌に押し当てて外の光を遮る）
 PAD_FLOOR = 0.7                           # 台座の部分の床の厚み
 LRA_D, LRA_H, LRA_FLOOR = 10.0, 4.0, 1.0
@@ -75,9 +77,9 @@ DWM_ANT = 10.0
 DWM_X0, DWM_Y0 = -5.1, 3.9                # -X 端, -Y 端
 J6_H = 5.0                                # 画面用の低背ピンソケット（1x4, 2.54 mm）
 J3 = dict(x=-13.8, y=-10.6, l=2.0, w=4.6, h=0.6)  # 電池の線のはんだ付けパッド（コネクタは使わない。はんだの盛りまで）
-SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、+Y の壁ぎわ
+SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、-Y の壁ぎわ
 SW_ACT, SW_TRAVEL = (1.3, 1.55), 1.5
-SW_X = -10.9
+SW_X = -11.0                              # 電源スイッチは -Y の側面（センサーのソケットと反対側）
 SW_RECESS = (9.0, 4.0)                    # 指先でレバーに届くくぼみ (幅, 高さ)。奥は壁の内側 0.5 mm まで
 
 # --- 画面 0.96" OLED（ガラスの長辺が Y = 腕の方向で横長に見える。ピン列は -X 側）
@@ -148,7 +150,7 @@ shell = shell.cut(disp_win)
 shell = shell.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(0.8).extrude(2.0 + 0.5).translate((0, 0, INNER_TOP_Z - 0.5)))
 
 # ============================================================
-# USB-C（+X の端面、バンドの溝の上）と電源スイッチ（+Y の側面）
+# USB-C（+X の端面、バンドの溝の上）と電源スイッチ（-Y の側面）
 # ============================================================
 usb_zc = MB_TOP + 1.0 + 1.6
 usb_hole = box(IN_X / 2 - 0.5, OUT_X / 2 + 1, XIAO_CY - USB_HOLE[0] / 2, XIAO_CY + USB_HOLE[0] / 2,
@@ -158,11 +160,11 @@ usb_cb = box(IN_X / 2 + 0.8, OUT_X / 2 + 3, XIAO_CY - USB_CB[0] / 2, XIAO_CY + U
 shell = shell.cut(usb_hole).cut(usb_cb)
 
 SW_ZC = MB_TOP + SW_BODY[2] / 2
-SW_Y1 = IN_Y / 2 - 0.85                   # 本体のレバー側の面（基板のパッドが基板の端から 0.3 mm 内側に入る位置）
+SW_Y1 = -(IN_Y / 2 - 0.85)                # 本体のレバー側の面（-Y 側。基板のパッドが基板の端から 0.3 mm 内側に入る位置）
 sw_slot_w = SW_ACT[0] + SW_TRAVEL + 0.6
 # レバーの通る溝は分割面まで開けておく（基板を上から入れられるように）。上はふたがふさぐ
-shell = shell.cut(box(SW_X - sw_slot_w / 2, SW_X + sw_slot_w / 2, IN_Y / 2 - 0.5, OUT_Y / 2 + 1, SW_ZC - 0.65, SPLIT_Z))
-shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, IN_Y / 2 + 0.5, OUT_Y / 2 + 3,
+shell = shell.cut(box(SW_X - sw_slot_w / 2, SW_X + sw_slot_w / 2, -OUT_Y / 2 - 1, -IN_Y / 2 + 0.5, SW_ZC - 0.65, SPLIT_Z))
+shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, -OUT_Y / 2 - 3, -IN_Y / 2 - 0.5,
                       SW_ZC - SW_RECESS[1] / 2, SW_ZC + SW_RECESS[1] / 2).edges("|Y").fillet(1.5))
 
 # ============================================================
@@ -191,7 +193,7 @@ lip = (rrect(IN_X, IN_Y, IN_R, SPLIT_Z, SPLIT_Z + LIP_H, grow=-LIP_GAP)
 xx0 = XIAO_X1 - XIAO["l"]
 lip_keepout = [box(xx0 - 0.3, XIAO_X1 + 1.5, XIAO_CY - XIAO["w"] / 2 - 0.3, XIAO_CY + XIAO["w"] / 2 + 0.3, MB_TOP - 0.1, 30),
                box(DWM_X0 - 0.3, DWM_X0 + DWM["l"] + 1.5, DWM_Y0 - 0.3, DWM_Y0 + DWM["w"] + 0.3, MB_TOP - 0.1, 30),
-               box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, SW_Y1 - SW_BODY[1] - 0.4, 50, MB_TOP - 0.1, 30)]
+               box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, -50, SW_Y1 + SW_BODY[1] + 0.4, MB_TOP - 0.1, 30)]
 for k in lip_keepout:
     lip = lip.cut(k)
 lip = lip.cut(cq.Workplane("XY").pushPoints(POSTS).circle(2.2).extrude(30).translate((0, 0, MB_TOP - 0.1)))   # ねじの頭
@@ -217,6 +219,8 @@ ledge = (box(-IN_X / 2 - 0.5, -IN_X / 2 + 1.0, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z
          .union(box(IN_X / 2 - 1.0, IN_X / 2 + 0.5, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z0 - 1.0, MB_Z0))
          .union(box(-IN_X / 2 + 1, IN_X / 2 - 1, IN_Y / 2 - 1.0, IN_Y / 2 + 0.5, MB_Z0 - 1.0, MB_Z0)))
 ledge = ledge.cut(box(-IN_X / 2 - 1, WIRE_NOTCH[0], WIRE_NOTCH[1], WIRE_NOTCH[2], 0, 20))   # 電池の線の通り道
+sens_x0, sens_x1 = SENS_C[0] - 3 * 2.54 - 1.27, SENS_C[0] + 3 * 2.54 + 1.27        # センサーのピン列とソケットの範囲
+ledge = ledge.cut(box(sens_x0 - 0.4, sens_x1 + 0.4, SENS_ROW_Y - 1.27 - 0.4, 50, 0, 20))            # ソケットの逃げ
 bottom = bottom.union(ledge)
 
 # ============================================================
@@ -257,8 +261,8 @@ parts = {
     "uwb_antenna": box(ant_x0, DWM_X0 + DWM["l"], DWM_Y0, DWM_Y0 + DWM["w"], MB_TOP, MB_TOP + DWM["h"]),
     "oled_socket": box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08, DISP_Y + 5.08, MB_TOP, MB_TOP + J6_H),
     "batt_conn": box(J3["x"] - J3["l"] / 2, J3["x"] + J3["l"] / 2, J3["y"] - J3["w"] / 2, J3["y"] + J3["w"] / 2, MB_TOP, MB_TOP + J3["h"]),
-    "switch": box(SW_X - SW_BODY[0] / 2, SW_X + SW_BODY[0] / 2, SW_Y1 - SW_BODY[1], SW_Y1, SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
-              .union(box(SW_X - SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_X + SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_Y1 - 0.01, SW_Y1 + SW_ACT[1],
+    "switch": box(SW_X - SW_BODY[0] / 2, SW_X + SW_BODY[0] / 2, SW_Y1, SW_Y1 + SW_BODY[1], SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
+              .union(box(SW_X - SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_X + SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_Y1 - SW_ACT[1], SW_Y1 + 0.01,
                          SW_ZC - 0.5, SW_ZC + 0.5)),
     "battery": box(-BATT["l"] / 2, BATT["l"] / 2, BATT_Y0, BATT_Y0 + BATT["w"], FLOOR, FLOOR + BATT["h"]),
     "foam": box(-BATT["l"] / 2 + 0.5, BATT["l"] / 2 - 0.5, BATT_Y0 + 0.5, BATT_Y0 + BATT["w"] - 0.5, FLOOR + BATT["h"], FLOOR + BATT["h"] + FOAM_T),
@@ -268,6 +272,9 @@ parts = {
                               SENS_C[1] - SENS_CHIP[1] / 2 - 1.0, SENS_C[1] + SENS_CHIP[1] / 2 + 1.0, -5, 5)))
               .union(box(SENS_C[0] - SENS_CHIP[0] / 2, SENS_C[0] + SENS_CHIP[0] / 2, SENS_C[1] - SENS_CHIP[1] / 2,
                          SENS_C[1] + SENS_CHIP[1] / 2, CHIP_FACE, SENS_ZB)),
+    "sens_socket": box(sens_x0, sens_x1, SENS_ROW_Y - 1.27, SENS_ROW_Y + 1.27, MB_Z0 - SENS_SOCK_H, MB_Z0),
+    "sens_pins": cq.Workplane("XY").pushPoints([(SENS_C[0] + (i - 3) * 2.54, SENS_ROW_Y) for i in range(7)])
+                 .rect(0.5, 0.5).extrude(MB_Z0 - 0.5 - SENS_ZB).translate((0, 0, SENS_ZB)),
     "lra": cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(*LRA_C).circle(LRA_D / 2).extrude(LRA_H),
     "display": box(-dx, dx, dy0, dy1, DISP_PCB_BOT, INNER_TOP_Z)
                .union(box(hdr_x + 2.0, dx - 1.6, dy0 + 1.6, dy1 - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))
@@ -296,8 +303,11 @@ def check():
             if v > 0.01:
                 ok = False
                 print(f"  NG  {pn} x {sn}: {v:.2f}")
+    allowed = {("sens_socket", "sens_pins"), ("sensor", "sens_pins")}     # ピンはセンサーの穴を通り、ソケットに刺さる
     for i, a in enumerate(names):
         for b in names[i + 1:]:
+            if (a, b) in allowed or (b, a) in allowed:
+                continue
             v = vol(parts[a], parts[b])
             if v > 0.01:
                 ok = False
@@ -318,7 +328,7 @@ COLORS = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "
           "mainboard": (0.12, 0.42, 0.26), "xiao": (0.15, 0.45, 0.30), "uwb": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
           "oled_socket": (0.12, 0.12, 0.12), "batt_conn": (0.95, 0.95, 0.92), "switch": (0.20, 0.20, 0.22),
           "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55),
-          "lra": (0.85, 0.65, 0.15), "display": (0.10, 0.12, 0.16)}
+          "lra": (0.85, 0.65, 0.15), "sens_socket": (0.12, 0.12, 0.12), "sens_pins": (0.86, 0.70, 0.30), "display": (0.10, 0.12, 0.16)}
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)

@@ -245,9 +245,9 @@ W_HX, W_HY, W_R = 17.7, 20.7, 2.2            # 基板の外形: ケースの内�
 W_POSTS = [(-7.6, 1.5), (13.0, 1.2)]          # 下シェルの支柱に M2×5 で留める。+X 側（UWB アンテナのそば）は樹脂ねじ
 W_XIAO = (7.4, -10.1)                         # XIAO の中心（USB-C を +X へ）
 W_DWM_C = (6.4, 10.4)                         # DWM3000 の外形の中心（23×13、長辺 X、アンテナを +X へ）
-W_SW = (-10.9, 18.55)                         # 電源スイッチ（上面）。レバーを +Y の側面へ
+W_SW = (-11.0, -18.55)                         # 電源スイッチ（上面）。レバーを +Y の側面へ
 W_J6 = (-12.6, 0.0)                           # OLED 用 SMD ソケット（OLED のピン列の真下、Y に並ぶ）
-W_J1 = (-12.0, 12.6)                          # センサーからの線 5 本のパッド（裏、X に並ぶ）
+W_J1 = (-13.32, 19.1)                         # センサー用の丸ピン IC ソケット（裏）の 1 ピン目。+X へ 7 本並ぶ
 W_BAT = (-13.8, -10.6)                        # 電池の線のパッド
 W_WIRE_NOTCH = (-15.5, -12.6, -8.6)           # 電池の線を通す切り欠き（x, y0, y1）。-X の辺
 W_U2 = (1.2, 8.5)                             # DRV2605L（裏）。LRA のすぐ横、センサーの上
@@ -292,15 +292,15 @@ def watch_board():
 
     bd.fp("pebble", "XIAO_ESP32C3_SMD", "U1", "XIAO_ESP32C3", *W_XIAO, 180, libdir=mylib)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical_SMD_Pin1Left", "J6", "OLED_socket", *W_J6, 0)
-    bd.fp("pebble", "Wire_Pads_1x05_P2.0mm_SMD", "J1", "MAX30102_wires", *W_J1, libdir=mylib, back=True)
-    bd.fp("Button_Switch_SMD", "SW_SPDT_PCM12", "SW1", "C&K_PCM12", *W_SW, 180)
+    bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x07_P2.54mm_Vertical", "J1", "MAX30102_socket", *W_J1, 90, back=True)
+    bd.fp("Button_Switch_SMD", "SW_SPDT_PCM12", "SW1", "C&K_PCM12", *W_SW, 0)            # レバーを -Y の側面へ
     bd.fp("pebble", "BAT_Pads_SMD", "J3", "LiPo", *W_BAT, libdir=mylib)
     # 抵抗・コンデンサ（上面）
     for i, ref in enumerate(["R1", "R2", "R3"]):
         bd.fp("Resistor_SMD", "R_0603_1608Metric", ref, "4.7k", -14.6 + 1.6 * i, 7.6, 90)
-    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R4", "220k", -10.0, -16.0, 90)
-    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R5", "220k", -8.0, -16.0, 90)
-    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C4", "100n", -6.0, -16.0, 90)
+    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R4", "220k", -10.0, -13.0, 90)
+    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R5", "220k", -8.4, -13.0, 90)
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C4", "100n", -6.8, -13.0, 90)
     bd.fp("Resistor_SMD", "R_0603_1608Metric", "R6", "10k", -9.8, 7.6, 90)            # UWB_CS プルアップ
     bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C5", "10u", -7.6, 11.4, 90)          # DWM3000 の VDD のそば
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C6", "100n", -7.6, 14.6, 90)
@@ -311,9 +311,9 @@ def watch_board():
     bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C9", "10u", W_U2[0] - 4.6, W_U2[1], 90, back=True)
     bd.fp("pebble", "LRA_Pads_SMD", "J5", "LRA", *W_LRA_PADS, 180, libdir=mylib, back=True)
 
-    bd.text("Heartbeat v1", -10.0, -19.0, 1.0)
+    bd.text("Heartbeat v1", -7.4, -7.8, 0.8)
     bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90)
-    bd.text("SENSOR", W_J1[0], W_J1[1] + 2.2, 0.8, layer=pcbnew.B_SilkS)
+    bd.text("SENSOR", W_J1[0] + 7.62, W_J1[1] - 2.3, 0.8, layer=pcbnew.B_SilkS)
     bd.text("OLED", W_J6[0] + 3.7, W_J6[1], 0.8, 90)
     bd.text("HAPTIC", W_U2[0] - 1.0, W_U2[1] - 5.8, 0.8, layer=pcbnew.B_SilkS)
     bd.rect(notch_x, X + 0.3, notch_y, Y, layer=pcbnew.Dwgs_User)          # UWB アンテナの下（基板なし）

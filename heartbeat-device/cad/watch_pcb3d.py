@@ -108,10 +108,17 @@ def build():
     jx = body["J6"]["cx"]
     s["oled_socket"] = box(jx - 1.27, jx + 1.27, min(p["y"] for p in j6) - 1.27, max(p["y"] for p in j6) + 1.27, mt + CU, mt + w.J6_H)
 
-    # 電源スイッチ PCM12（上面、180° 回して レバーが +Y）。本体 6.7×2.6×1.4、レバー 1.3 幅
+    # 電源スイッチ PCM12（上面、レバーが -Y）。本体 6.7×2.6×1.4、レバー 1.3 幅
     sx, sy = body["SW1"]["cx"], body["SW1"]["cy"]
-    s["switch"] = (box(sx - 3.35, sx + 3.35, sy - 1.0, sy + 1.6, mt + CU, mt + 1.4)
-                   .union(box(sx + 0.1, sx + 1.4, sy + 1.6, sy + 1.6 + w.SW_ACT[1], mt + 0.2, mt + 1.2)))
+    s["switch"] = (box(sx - 3.35, sx + 3.35, sy - 1.6, sy + 1.0, mt + CU, mt + 1.4)
+                   .union(box(sx - 1.4, sx - 0.1, sy - 1.6 - w.SW_ACT[1], sy - 1.6, mt + 0.2, mt + 1.2)))
+
+    # センサー用の丸ピン IC ソケット（裏、高さ SENS_SOCK_H）と、センサーから上に立てたピン
+    j1 = [p for p in g["pads"] if p["ref"] == "J1"]
+    jy = j1[0]["y"]
+    s["sens_socket"] = box(min(p["x"] for p in j1) - 1.27, max(p["x"] for p in j1) + 1.27, jy - 1.27, jy + 1.27,
+                           mb - CU - w.SENS_SOCK_H, mb - CU)
+    s["sens_pins"] = union(box(p["x"] - 0.25, p["x"] + 0.25, p["y"] - 0.25, p["y"] + 0.25, w.SENS_ZB, mb - 0.5) for p in j1)
 
     # 受動部品・DRV2605L（上面と裏）
     parts = []
@@ -141,10 +148,6 @@ def build():
     s["wire_lra"] = union(tube([(lra_x0 + 0.4, pad[("J5", n)]["y"], w.LRA_FLOOR + w.LRA_H - 0.6),
                                 (pad[("J5", n)]["x"], pad[("J5", n)]["y"], w.LRA_FLOOR + w.LRA_H - 0.6),
                                 (pad[("J5", n)]["x"], pad[("J5", n)]["y"], mb - CU)]) for n in ("1", "2"))
-    # センサーの 5 本: センサー基板の上から真上の J1（裏）へ
-    sens_top = w.parts["sensor"].val().BoundingBox().zmax
-    s["wire_sensor"] = union(tube([(pad[("J1", str(n))]["x"], pad[("J1", str(n))]["y"], sens_top + WIRE_R),
-                                   (pad[("J1", str(n))]["x"], pad[("J1", str(n))]["y"], mb - CU)]) for n in range(1, 6))
     return s
 
 
@@ -152,7 +155,7 @@ COLORS = {
     "main_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30), "bat_solder": (0.75, 0.75, 0.78),
     "xiao": (0.12, 0.42, 0.27), "dwm": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
     "oled_socket": (0.10, 0.10, 0.11), "switch": (0.20, 0.20, 0.22), "smd": (0.10, 0.10, 0.12), "screws": (0.70, 0.71, 0.74),
-    "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_lra": (0.25, 0.45, 0.85), "wire_sensor": (0.95, 0.75, 0.10),
+    "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_lra": (0.25, 0.45, 0.85), "sens_socket": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
     "shell_bottom": (0.86, 0.68, 0.62), "shell_top": (0.93, 0.80, 0.74), "disp_holder": (0.70, 0.71, 0.76),
     "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55), "lra": (0.85, 0.65, 0.15),
     "display": (0.10, 0.12, 0.16),
@@ -168,7 +171,7 @@ def check(s):
     print("== 基板 × ケース・部品 干渉チェック (mm^3, 0 なら OK) ==")
     others = {"shell_top": w.top, "shell_bottom": w.bottom, "disp_holder": w.disp_holder,
               **{k: w.parts[k] for k in ("battery", "foam", "sensor", "lra", "display")}}
-    allowed = {("wire_sensor", "sensor"), ("wire_lra", "lra")}       # 線の根元（部品に付いている）
+    allowed = {("sens_pins", "sensor"), ("wire_lra", "lra")}         # ピンはセンサーの穴を通る・線の根元は LRA に付いている
     ok = True
     for gn, gs in s.items():
         for on, os_ in others.items():
@@ -181,8 +184,8 @@ def check(s):
     names = list(s)
     skip = {("main_pcb", "pads"), ("main_pcb", "bat_solder"), ("pads", "bat_solder"), ("pads", "smd"), ("pads", "xiao"),
             ("pads", "dwm"), ("pads", "uwb_antenna"), ("pads", "oled_socket"), ("pads", "switch"),
-            ("pads", "wire_lra"), ("pads", "wire_sensor"), ("pads", "wire_red"), ("pads", "wire_black"),
-            ("main_pcb", "wire_lra"), ("main_pcb", "wire_sensor"), ("pads", "screws")}
+            ("pads", "wire_lra"), ("pads", "sens_socket"), ("pads", "sens_pins"), ("sens_socket", "sens_pins"), ("pads", "wire_red"), ("pads", "wire_black"),
+            ("main_pcb", "wire_lra"), ("pads", "screws")}
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             if (a, b) in skip or (b, a) in skip:
@@ -192,9 +195,11 @@ def check(s):
                 ok = False
                 print(f"  NG  {a} x {b}: {v:.2f}")
     print("  all clear" if ok else "  ↑ 要修正")
+    sb = s["sens_socket"].val().BoundingBox()
+    print(f"  センサーの上面 〜 ソケットの下面: {sb.zmin - (w.SENS_ZB + w.SENS_PCB_T):.2f} mm（ピンはソケットに {w.MB_Z0 - 0.5 - sb.zmin:.2f} mm 入る）")
     # watch.py の仮の箱と KiCad の位置のずれ
     print("== watch.py の部品の箱と KiCad のずれ (mm) ==")
-    for kk, wk in (("xiao", "xiao"), ("dwm", "uwb"), ("uwb_antenna", "uwb_antenna"), ("oled_socket", "oled_socket"), ("switch", "switch")):
+    for kk, wk in (("xiao", "xiao"), ("dwm", "uwb"), ("uwb_antenna", "uwb_antenna"), ("oled_socket", "oled_socket"), ("switch", "switch"), ("sens_socket", "sens_socket")):
         a, b = s[kk].val().BoundingBox(), w.parts[wk].val().BoundingBox()
         dev = max(abs(a.xmin - b.xmin), abs(a.xmax - b.xmax), abs(a.ymin - b.ymin), abs(a.ymax - b.ymax))
         print(f"  {kk:12s} {dev:5.2f}" + ("" if dev < 0.6 else "  ← watch.py を直す"))
