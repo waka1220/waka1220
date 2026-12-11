@@ -10,6 +10,7 @@ KiCad の基板データ（kicad/out/watch_pcb_geometry.json）から基板と�
 部品の高さは下の数値で決めている（KiCad に 3D モデルが入っていない環境でも見られるように）。
 """
 import json
+import math
 from pathlib import Path
 
 import cadquery as cq
@@ -78,6 +79,31 @@ def tube(pts, r=WIRE_R):
     return out
 
 
+def rounded(pts, rad):
+    """折れ線の角を半径 rad の円弧にした点列（線の曲げ）"""
+    V = cq.Vector
+    out = [V(*pts[0])]
+    for a, c, b in zip(pts, pts[1:], pts[2:]):
+        a, c, b = V(*a), V(*c), V(*b)
+        u, v = (a - c).normalized(), (b - c).normalized()
+        half = u.getAngle(v) / 2
+        r = min(rad, (a - c).Length * 0.9 * math.tan(half), (b - c).Length * 0.9 * math.tan(half))
+        d = r / math.tan(half)
+        p0, p1 = c + u * d, c + v * d
+        ctr = c + (u + v).normalized() * (r / math.sin(half))
+        e0, e1 = p0 - ctr, p1 - ctr
+        ang = e0.getAngle(e1)
+        n = (e0.cross(e1)).normalized()
+        out.append(p0)
+        for i in range(1, 6):
+            t = ang * i / 6
+            e = e0 * math.cos(t) + n.cross(e0) * math.sin(t)   # e0 を n のまわりに t 回す
+            out.append(ctr + e)
+        out.append(p1)
+    out.append(V(*pts[-1]))
+    return [tuple(q.toTuple()) for q in out]
+
+
 def build():
     g = GEO
     mb, mt = w.MB_Z0, w.MB_Z0 + g["thickness"]
@@ -134,15 +160,23 @@ def build():
     s["screws"] = union(cq.Workplane("XY").workplane(offset=mt).center(x, y).circle(1.9).extrude(1.2) for x, y, _ in g["holes"])
 
     # --- 線
+    # 電池の 2 本: 電池の -X の端（保護回路のある端）から出て、上へ曲げて基板の切り欠きを通り、
+    # 上面に寝かせて J3 のパッドの上ではんだ付け。曲げは半径 1.2 mm 前後のゆるい曲げ
     bat_end = -w.BATT["l"] / 2
-    wx = w.WIRE_NOTCH[0] - 0.9                         # 基板の切り欠きの中を通る
-    z_bat = w.FLOOR + w.BATT["h"] / 2
-    wires_bat = []
+    wx = w.WIRE_NOTCH[0] - 1.1                         # 切り欠き（x ≤ -15.5）の中を立ち上がる
+    z_bat = w.FLOOR + w.BATT["h"] - 1.0                # 保護回路の高さ（電池の上寄り）から出る
+    z_lay = mt + CU + WIRE_R                           # 基板の上面・パッドに寝かせた高さ
+    wires_bat, joints = [], []
     for n in ("1", "2"):
         p = pad[("J3", n)]
         yy = p["y"]
-        wires_bat.append(tube([(bat_end, yy, z_bat), (wx, yy, z_bat), (wx, yy, mt + 0.6), (p["x"], yy, mt + 0.6)]))
+        tip = p["x"] + 0.6                             # 被覆をむいた先がパッドの中ほどまで
+        wires_bat.append(tube(rounded([(bat_end, yy, z_bat), (wx, yy, z_bat), (wx, yy, z_lay), (tip, yy, z_lay)], 1.2)))
+        # はんだの山（パッドの上で線を包む）
+        joints.append(cq.Workplane("XY").workplane(offset=mt + CU).center(p["x"] + 0.1, yy)
+                      .ellipse(0.95, 0.72).extrude(0.5).edges(">Z").fillet(0.3))
     s["wire_red"], s["wire_black"] = wires_bat
+    s["bat_joint"] = union(joints)
     # LRA の 2 本: LRA のふちから真上の J5（裏）へ
     lra_x0 = w.LRA_C[0] - w.LRA_D / 2
     s["wire_lra"] = union(tube([(lra_x0 + 0.4, pad[("J5", n)]["y"], w.LRA_FLOOR + w.LRA_H - 0.6),
@@ -152,7 +186,7 @@ def build():
 
 
 COLORS = {
-    "main_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30), "bat_solder": (0.75, 0.75, 0.78),
+    "main_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30), "bat_solder": (0.75, 0.75, 0.78), "bat_joint": (0.78, 0.78, 0.80),
     "xiao": (0.12, 0.42, 0.27), "dwm": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
     "oled_socket": (0.10, 0.10, 0.11), "switch": (0.20, 0.20, 0.22), "smd": (0.10, 0.10, 0.12), "screws": (0.70, 0.71, 0.74),
     "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_lra": (0.25, 0.45, 0.85), "sens_socket": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
@@ -185,6 +219,7 @@ def check(s):
     skip = {("main_pcb", "pads"), ("main_pcb", "bat_solder"), ("pads", "bat_solder"), ("pads", "smd"), ("pads", "xiao"),
             ("pads", "dwm"), ("pads", "uwb_antenna"), ("pads", "oled_socket"), ("pads", "switch"),
             ("pads", "wire_lra"), ("pads", "sens_socket"), ("pads", "sens_pins"), ("sens_socket", "sens_pins"), ("pads", "wire_red"), ("pads", "wire_black"),
+            ("bat_joint", "wire_red"), ("bat_joint", "wire_black"), ("bat_joint", "pads"),
             ("main_pcb", "wire_lra"), ("pads", "screws")}
     for i, a in enumerate(names):
         for b in names[i + 1:]:

@@ -13,6 +13,7 @@ Z = 0 が裏ぶたの面（手首側）。センサーの台座だけ Z < 0 に�
   - USB-C は +X の端面（バンドの溝の上）。上下の分割はほぼ真ん中
 寸法のうち「要実測」は手元の実物を測って書き換える。
 """
+import math
 from pathlib import Path
 import cadquery as cq
 
@@ -284,6 +285,48 @@ parts = {
 }
 printed = {"shell_top": top, "shell_bottom": bottom, "disp_holder": disp_holder}
 
+# --- 見た目用: Apple Watch バンド（44/45/49 mm 用）を両端の溝に差して、手首に巻いた形
+# 差し込み部は溝より 0.1 mm ずつ小さい。ベルトは幅 22・厚さ 2.6 の帯で、手首（楕円 58×44 mm）に沿って下で一周する
+BAND_W, BAND_LUG_W, BAND_T = 22.0, 24.0, 2.6
+WRIST = (29.0, 22.0)                       # 手首の断面の半径（バンド方向, 上下）。上面が裏の台座に当たる
+
+
+def band_half(sx):
+    xo = OUT_X / 2
+    x_root = xo - SLOT_NECK[0]                                         # 溝の首の奥から出る
+    lug = (box(x_root - SLOT_IN[0] + 0.1, x_root + 0.01, -BAND_LUG_W / 2, BAND_LUG_W / 2,
+               SLOT_ZC - SLOT_IN[1] / 2 + 0.1, SLOT_ZC + SLOT_IN[1] / 2 - 0.1))
+    A, B = WRIST[0] + BAND_T / 2, WRIST[1] + BAND_T / 2              # 帯の中心線が通る楕円
+    zc = -PAD_H - WRIST[1]
+    R1 = 4.0                                                           # 溝から出てすぐ下へ曲がる半径
+    x1 = xo + 0.6
+    pts = [(x_root, SLOT_ZC), (x1, SLOT_ZC)]
+    pts += [(x1 + R1 * math.sin(math.radians(t)), SLOT_ZC - R1 + R1 * math.cos(math.radians(t))) for t in range(10, 91, 10)]
+    p0, p3 = (x1 + R1, SLOT_ZC - R1), (A, zc)                          # 真下向きどうしを 3 次ベジェでつなぐ
+    k = (p0[1] - p3[1]) / 3
+    p1, p2 = (p0[0], p0[1] - k), (p3[0], p3[1] + k)
+    for i in range(1, 16):
+        t = i / 16
+        pts.append(tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d
+                         for a, b, c, d in zip(p0, p1, p2, p3)))
+    pts += [(A * math.cos(math.radians(t)), zc + B * math.sin(math.radians(t))) for t in range(0, -91, -6)]
+    # 中心線を厚さの半分ずつ両側にずらした輪郭を、幅方向（Y）に押し出す
+    def normal(i):
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        l = math.hypot(dx, dz)
+        return -dz / l, dx / l
+    h = BAND_T / 2
+    outer = [(x + nx * h, z + nz * h) for (x, z), (nx, nz) in ((p, normal(i)) for i, p in enumerate(pts))]
+    inner = [(x - nx * h, z - nz * h) for (x, z), (nx, nz) in ((p, normal(i)) for i, p in enumerate(pts))]
+    strap = cq.Workplane("XZ").polyline(outer + inner[::-1]).close().extrude(BAND_W / 2, both=True)
+    half = strap.union(lug)
+    return half if sx > 0 else half.mirror("YZ")
+
+
+band = band_half(1).union(band_half(-1))
+extras = {"band": band}
+
 # バンドの溝の試し刷り片（端の壁だけを切り出したもの）
 slot_test = bottom.intersect(box(-big, -OUT_X / 2 + END_WALL + 0.5, -14, 14, -big, SPLIT_Z))   # USB-C のない -X 端
 
@@ -312,6 +355,12 @@ def check():
             if v > 0.01:
                 ok = False
                 print(f"  NG  {a} x {b}: {v:.2f}")
+    for en, e in extras.items():
+        for sn, sh in printed.items():
+            v = vol(e, sh)
+            if v > 0.01:
+                ok = False
+                print(f"  NG  {en} x {sn}: {v:.2f}")
     d = lambda a, b: a.val().distance(b.val())
     print(f"  chip face z = {CHIP_FACE:.2f}（台座の面 {-PAD_H:.2f}）")
     print(f"  gap xiao - display: {d(parts['xiao'], parts['display']):.2f} mm")
@@ -328,13 +377,14 @@ COLORS = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "
           "mainboard": (0.12, 0.42, 0.26), "xiao": (0.15, 0.45, 0.30), "uwb": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
           "oled_socket": (0.12, 0.12, 0.12), "batt_conn": (0.95, 0.95, 0.92), "switch": (0.20, 0.20, 0.22),
           "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55),
-          "lra": (0.85, 0.65, 0.15), "sens_socket": (0.12, 0.12, 0.12), "sens_pins": (0.86, 0.70, 0.30), "display": (0.10, 0.12, 0.16)}
+          "lra": (0.85, 0.65, 0.15), "sens_socket": (0.12, 0.12, 0.12), "sens_pins": (0.86, 0.70, 0.30), "display": (0.10, 0.12, 0.16),
+          "band": (0.22, 0.27, 0.36)}
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     check()
     asm = cq.Assembly()
-    for name, obj in {**printed, **parts}.items():
+    for name, obj in {**printed, **parts, **extras}.items():
         asm.add(obj, name=name, color=cq.Color(*COLORS[name]))
     for name, obj in {**printed, "band_slot_test": slot_test}.items():
         cq.exporters.export(obj, str(OUT / f"watch_{name}.stl"), tolerance=0.05, angularTolerance=0.15)
