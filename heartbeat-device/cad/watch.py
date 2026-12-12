@@ -37,9 +37,10 @@ LIP_H, LIP_T, LIP_GAP = 1.8, 1.2, 0.2     # はめ合いリップ
 
 # --- Apple Watch バンドのスライド溝（44/45/49 mm 用のバンド）。断面は T 字。要実測（試し刷り用の小片も出力する）
 SLOT_ZC = 3.8                             # 溝の中心の高さ（裏に近づけて、バンドが手首の近くから出るように）
-SLOT_NECK = (1.0, 3.0)                    # 入口 (奥行き x, 高さ z)
+SLOT_NECK = (1.0, 3.2)                    # 入口 (奥行き x, 高さ z)。試し刷りで 3.0 は少しきつかったので 0.2 広げた
 SLOT_IN = (2.4, 4.4)                      # 中の広い部分 (奥行き x, 高さ z)
 SLOT_DETENT = (1.8, 0.8)                  # バンドのロックピンが落ちる穴 (直径, 深さ)。溝の奥の真ん中
+SLOT_LEN = 28.0                           # バンドが収まる溝の長さ（試し刷り片で合った長さ）。-Y の側面から差し込み、+Y 側は y = SLOT_LEN/2 で止まる
 END_WALL = OUT_X / 2 - IN_X / 2           # 両端の壁の厚み（溝 3.4 + 奥の壁 1.4）
 
 # --- メイン基板（KiCad で外形を作り直す）
@@ -169,14 +170,14 @@ shell = shell.cut(box(SW_X - SW_RECESS[0] / 2, SW_X + SW_RECESS[0] / 2, -OUT_Y /
                       SW_ZC - SW_RECESS[1] / 2, SW_ZC + SW_RECESS[1] / 2).edges("|Y").fillet(1.5))
 
 # ============================================================
-# バンドの溝（両端、Y 方向に貫通。バンドを横から差し込む）
+# バンドの溝（両端）。-Y の側面に口があり、バンドを横から差し込むと y = +SLOT_LEN/2 の壁で止まって真ん中に収まる
 # ============================================================
 for sx in (1, -1):
     xo = sx * OUT_X / 2
-    neck = box(*sorted([xo + sx * 1, xo - sx * SLOT_NECK[0]]), -big, big, SLOT_ZC - SLOT_NECK[1] / 2, SLOT_ZC + SLOT_NECK[1] / 2)
+    neck = box(*sorted([xo + sx * 1, xo - sx * SLOT_NECK[0]]), -big, SLOT_LEN / 2, SLOT_ZC - SLOT_NECK[1] / 2, SLOT_ZC + SLOT_NECK[1] / 2)
     xin0 = xo - sx * SLOT_NECK[0]
     xin1 = xin0 - sx * SLOT_IN[0]
-    chamber = box(*sorted([xin0 + sx * 0.01, xin1]), -big, big, SLOT_ZC - SLOT_IN[1] / 2, SLOT_ZC + SLOT_IN[1] / 2)
+    chamber = box(*sorted([xin0 + sx * 0.01, xin1]), -big, SLOT_LEN / 2, SLOT_ZC - SLOT_IN[1] / 2, SLOT_ZC + SLOT_IN[1] / 2)
     detent = (cq.Workplane("YZ").workplane(offset=xin1 - (SLOT_DETENT[1] if sx > 0 else 0))
               .center(0, SLOT_ZC).circle(SLOT_DETENT[0] / 2).extrude(SLOT_DETENT[1] + 0.01))
     shell = shell.cut(neck).cut(chamber).cut(detent)
@@ -335,9 +336,9 @@ printed_v2 = {"shell_top_v2": top_v2, "shell_bottom_v2": bottom_v2}
 
 # --- 見た目用: Apple Watch バンド（44/45/49 mm 用）を両端の溝に差して、手首に巻いた形
 # 差し込み部は溝より 0.1 mm ずつ小さい。ベルトは厚さ 2.6 の帯で、手首（楕円 58×44 mm）に沿って下で一周する
-# 幅は溝の長さに合わせる: 溝は側面まで貫通していて、端面で約 38〜40 mm（下のふちほど短い）。
-# 差し込み部は溝の中で側面からはみ出さない長さ、帯は端面の溝の口の幅いっぱい
-BAND_W, BAND_LUG_W, BAND_T = 37.6, 39.0, 2.6
+# 幅は溝の長さ（SLOT_LEN）に合わせる
+BAND_LUG_W = SLOT_LEN - 0.4               # 差し込み部は溝より 0.2 mm ずつ短い
+BAND_W, BAND_T = BAND_LUG_W, 2.6
 WRIST = (29.0, 22.0)                       # 手首の断面の半径（バンド方向, 上下）。上面が裏の台座に当たる
 
 
@@ -378,7 +379,7 @@ band = band_half(1).union(band_half(-1))
 extras = {"band": band}
 
 # バンドの溝の試し刷り片（端の壁だけを切り出したもの）
-slot_test = bottom.intersect(box(-big, -OUT_X / 2 + END_WALL + 0.5, -14, 14, -big, SPLIT_Z))   # USB-C のない -X 端
+slot_test = bottom.intersect(box(-big, -OUT_X / 2 + END_WALL + 0.5, -SLOT_LEN / 2, SLOT_LEN / 2 + 2.0, -big, SPLIT_Z))   # USB-C のない -X 端。+Y 側の止まりの壁も入れる
 
 
 def vol(a, b):
