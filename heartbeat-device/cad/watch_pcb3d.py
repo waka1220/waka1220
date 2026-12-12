@@ -147,14 +147,16 @@ def build():
     s["sens_pins"] = union(box(p["x"] - 0.25, p["x"] + 0.25, p["y"] - 0.25, p["y"] + 0.25, w.SENS_ZB, mb - 0.5) for p in j1)
 
     # 受動部品・DRV2605L（上面と裏）
-    parts = []
+    # 分解図で表と裏を別々に動かせるように分ける
+    top_parts, back_parts = [], []
     for b in g["bodies"]:
         r = b["ref"]
         if (r[0] in "RC" and r[1:].isdigit()) or r == "U2":
             h = 1.1 if r == "U2" else (0.9 if "0805" in b["fp"] else 0.5)
             z0, z1 = (mb - CU - h, mb - CU) if b["back"] else (mt + CU, mt + CU + h)
-            parts.append(box(b["x0"], b["x1"], b["y0"], b["y1"], z0, z1))
-    s["smd"] = union(parts)
+            (back_parts if b["back"] else top_parts).append(box(b["x0"], b["x1"], b["y0"], b["y1"], z0, z1))
+    s["smd"] = union(top_parts)
+    s["smd_back"] = union(back_parts)
 
     # ねじの頭（上面）。H2 は UWB アンテナのそばなので樹脂ねじ
     s["screws"] = union(cq.Workplane("XY").workplane(offset=mt).center(x, y).circle(1.9).extrude(1.2) for x, y, _ in g["holes"])
@@ -188,7 +190,7 @@ def build():
 COLORS = {
     "main_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30), "bat_solder": (0.75, 0.75, 0.78), "bat_joint": (0.78, 0.78, 0.80),
     "xiao": (0.12, 0.42, 0.27), "dwm": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
-    "oled_socket": (0.10, 0.10, 0.11), "switch": (0.20, 0.20, 0.22), "smd": (0.10, 0.10, 0.12), "screws": (0.70, 0.71, 0.74),
+    "oled_socket": (0.10, 0.10, 0.11), "switch": (0.20, 0.20, 0.22), "smd": (0.10, 0.10, 0.12), "smd_back": (0.10, 0.10, 0.12), "screws": (0.70, 0.71, 0.74),
     "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_lra": (0.25, 0.45, 0.85), "sens_socket": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
     "shell_bottom": (0.86, 0.68, 0.62), "shell_top": (0.93, 0.80, 0.74), "disp_holder": (0.70, 0.71, 0.76),
     "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55), "lra": (0.85, 0.65, 0.15),
@@ -216,7 +218,7 @@ def check(s):
                 ok = False
                 print(f"  NG  {gn:12s} x {on:12s}: {v:.2f}")
     names = list(s)
-    skip = {("main_pcb", "pads"), ("main_pcb", "bat_solder"), ("pads", "bat_solder"), ("pads", "smd"), ("pads", "xiao"),
+    skip = {("main_pcb", "pads"), ("main_pcb", "bat_solder"), ("pads", "bat_solder"), ("pads", "smd"), ("pads", "smd_back"), ("pads", "xiao"),
             ("pads", "dwm"), ("pads", "uwb_antenna"), ("pads", "oled_socket"), ("pads", "switch"),
             ("pads", "wire_lra"), ("pads", "sens_socket"), ("pads", "sens_pins"), ("sens_socket", "sens_pins"), ("pads", "wire_red"), ("pads", "wire_black"),
             ("bat_joint", "wire_red"), ("bat_joint", "wire_black"), ("bat_joint", "pads"),
@@ -250,6 +252,8 @@ if __name__ == "__main__":
         asm.add(v, name=k, color=cq.Color(*COLORS[k]))
     for k in ("shell_bottom", "battery", "foam", "sensor", "lra"):
         asm.add(w.bottom if k == "shell_bottom" else w.parts[k], name=k, color=cq.Color(*COLORS[k]))
+    asm.add(w.top, name="shell_top", color=cq.Color(*COLORS["shell_top"]))      # 上シェル（v1）とバンドも見られるように
+    asm.add(w.band, name="band", color=cq.Color(*w.COLORS["band"]))
     asm.save(str(OUT / "watch_pcb_assembly.glb"))
     asm.save(str(OUT / "watch_pcb_assembly.step"))
     print("exported ->", OUT / "watch_pcb_assembly.glb")
