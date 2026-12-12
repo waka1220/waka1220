@@ -237,7 +237,7 @@ ears = []
 for (ex0, ex1), (ey0, ey1), low, tall in [
         ((-10.0, -2.0), (-18.4, dy0 + DH_LIP), (dy0 - 0.1, dy0 + DH_LIP), (-18.4, dy0 - 0.2)),
         ((-10.0, -2.0), (dy1 - DH_LIP, 18.4), (dy1 - DH_LIP, dy1 + 0.1), (dy1 + 0.2, 18.4))]:
-    ears.append(box(ex0, ex1, *low, DH_Z0, DISP_PCB_BOT))
+    ears.append(box(ex0, ex1, ey0, ey1, DH_Z0, DISP_PCB_BOT))   # 下の段: 基板の下から耳の先まで（枠と耳をつなぐ）
     ears.append(box(ex0, ex1, *tall, DH_Z0, INNER_TOP_Z))
 ears.append(box(dx - DH_LIP, 17.6, -4.0, 4.0, DH_Z0, DISP_PCB_BOT))       # +X の耳: 基板の下
 ears.append(box(dx + 0.2, 17.6, -4.0, 4.0, DH_Z0, INNER_TOP_Z))           # 基板の外で天井まで
@@ -284,6 +284,54 @@ parts = {
                .union(box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - 5.08, DISP_Y + 5.08, DISP_PCB_BOT - DISP_HDR, DISP_PCB_BOT)),
 }
 printed = {"shell_top": top, "shell_bottom": bottom, "disp_holder": disp_holder}
+
+# ============================================================
+# v2: リップに加えてスナップの爪（ガチャガチャのカプセルのように「カチッ」とはまる）
+# 下シェルのリップの一部を切り離して、上へ伸びる薄い腕（片持ちばり）にする。腕の先の外側に出っ張り（爪）があり、
+# 上シェルの内壁の浅いくぼみに落ちる。爪の下の面は 55° くらいの斜面なので、強く引けば外せる（はずし穴は要らない）。
+# 腕は ±Y の長い壁に 2 本ずつ（-Y はスイッチ、+Y は押さえ枠の耳をよける位置）
+# ============================================================
+SNAP_X = (-2.5, 9.5)                       # 腕の中心の x（±Y の壁それぞれに）
+SNAP_W, SNAP_T = 5.0, 0.9                  # 腕の幅・厚み
+SNAP_ROOT, SNAP_TIP = SPLIT_Z - 1.0, 13.4  # 腕の根元（リップを壁につなぐ帯の下）と先の高さ
+SNAP_FREE = SPLIT_Z - 0.5                  # ここから上は両脇を 0.5 mm 切り離して、腕だけでしなる
+SNAP_BUMP = 0.7                            # 爪の出っ張り（腕の外面から）。壁とのすき間 0.2 を引いて 0.5 mm 引っかかる
+SNAP_Z = (11.8, 12.3, 12.6, 13.4)          # 爪の断面: 下の斜面の始まり, 頂上の始まり, 頂上の終わり, 上の斜面の終わり（= 腕の先）
+SNAP_SLIT = 0.5
+
+
+def snap_arm(x, sy):
+    """sy = +1 で +Y の壁、-1 で -Y の壁。腕と爪の立体"""
+    yo = IN_Y / 2 - LIP_GAP                # 腕の外面（リップの外面と同じ）
+    arm = box(x - SNAP_W / 2, x + SNAP_W / 2, yo - SNAP_T, yo, SNAP_ROOT, SNAP_TIP)
+    z0, z1, z2, z3 = SNAP_Z
+    prof = [(yo - 0.01, z0), (yo + SNAP_BUMP, z1), (yo + SNAP_BUMP, z2), (yo - 0.01, z3)]
+    bump = cq.Workplane("YZ").workplane(offset=x - SNAP_W / 2).polyline(prof).close().extrude(SNAP_W)
+    a = arm.union(bump)
+    return a if sy > 0 else a.mirror("XZ")
+
+
+def snap_slot(x, sy):
+    """腕のまわりのすき間（リップと、リップを壁につなぐ帯を切る。外の壁は残す）"""
+    yo = IN_Y / 2 - LIP_GAP
+    c = box(x - SNAP_W / 2 - SNAP_SLIT, x + SNAP_W / 2 + SNAP_SLIT, yo - SNAP_T - LIP_T, IN_Y / 2, SNAP_FREE, 30)
+    return c if sy > 0 else c.mirror("XZ")
+
+
+def snap_pocket(x, sy):
+    """上シェルの内壁のくぼみ（爪より 0.3 mm 広く・0.2 mm 深く。下のふちで爪を止める）"""
+    yo = IN_Y / 2 - LIP_GAP
+    z0, _, _, z3 = SNAP_Z
+    c = box(x - SNAP_W / 2 - 0.3, x + SNAP_W / 2 + 0.3, IN_Y / 2 - 0.5, yo + SNAP_BUMP + 0.2, z0 - 0.05, z3 + 0.2)
+    return c if sy > 0 else c.mirror("XZ")
+
+
+bottom_v2, top_v2 = bottom, top
+for sx_ in SNAP_X:
+    for sy_ in (1, -1):
+        bottom_v2 = bottom_v2.cut(snap_slot(sx_, sy_)).union(snap_arm(sx_, sy_))
+        top_v2 = top_v2.cut(snap_pocket(sx_, sy_))
+printed_v2 = {"shell_top_v2": top_v2, "shell_bottom_v2": bottom_v2}
 
 # --- 見た目用: Apple Watch バンド（44/45/49 mm 用）を両端の溝に差して、手首に巻いた形
 # 差し込み部は溝より 0.1 mm ずつ小さい。ベルトは厚さ 2.6 の帯で、手首（楕円 58×44 mm）に沿って下で一周する
@@ -357,6 +405,31 @@ def check():
             if v > 0.01:
                 ok = False
                 print(f"  NG  {a} x {b}: {v:.2f}")
+    print("  -- v2（爪あり）--")
+    for pn in names:
+        for sn, sh in printed_v2.items():
+            v = vol(parts[pn], sh)
+            if v > 0.01:
+                ok = False
+                print(f"  NG  {pn} x {sn}: {v:.2f}")
+    for a_, b_ in (("shell_top_v2", "shell_bottom_v2"), ("shell_top_v2", "disp_holder"), ("shell_bottom_v2", "disp_holder")):
+        v = vol({**printed, **printed_v2}[a_], {**printed, **printed_v2}[b_])
+        if v > 0.01:
+            ok = False
+            print(f"  NG  {a_} x {b_}: {v:.2f}")
+    # 爪が上シェルの内壁を通るとき、腕が内側へしなる量と、そのとき中の部品とのすき間
+    yo = IN_Y / 2 - LIP_GAP
+    defl = yo + SNAP_BUMP - IN_Y / 2
+    L = SNAP_TIP - SNAP_FREE
+    print(f"  爪: 引っかかり {defl:.2f} mm、腕の長さ {L:.1f} mm、しなるときのひずみ {1.5 * SNAP_T * defl / L ** 2 * 100:.1f} %（PETG は 4 % くらいまで）")
+    for sx_ in SNAP_X:
+        for sy_ in (1, -1):
+            bent = snap_arm(sx_, sy_).translate((0, -sy_ * defl, 0))
+            for pn in names:
+                v = vol(bent, parts[pn])
+                if v > 0.01:
+                    ok = False
+                    print(f"  NG  しなった腕 ({sx_}, {sy_:+d}) x {pn}: {v:.2f}")
     for en, e in extras.items():
         for sn, sh in printed.items():
             v = vol(e, sh)
@@ -380,21 +453,21 @@ COLORS = {"shell_top": (0.93, 0.80, 0.74), "shell_bottom": (0.86, 0.68, 0.62), "
           "oled_socket": (0.12, 0.12, 0.12), "batt_conn": (0.95, 0.95, 0.92), "switch": (0.20, 0.20, 0.22),
           "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55),
           "lra": (0.85, 0.65, 0.15), "sens_socket": (0.12, 0.12, 0.12), "sens_pins": (0.86, 0.70, 0.30), "display": (0.10, 0.12, 0.16),
-          "band": (0.22, 0.27, 0.36)}
+          "band": (0.22, 0.27, 0.36), "shell_top_v2": (0.93, 0.80, 0.74), "shell_bottom_v2": (0.86, 0.68, 0.62)}
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     check()
     asm = cq.Assembly()
-    for name, obj in {**printed, **parts, **extras}.items():
+    for name, obj in {**printed, **parts, **extras, **printed_v2}.items():
         asm.add(obj, name=name, color=cq.Color(*COLORS[name]))
-    for name, obj in {**printed, "band_slot_test": slot_test}.items():
+    for name, obj in {**printed, **printed_v2, "band_slot_test": slot_test}.items():
         cq.exporters.export(obj, str(OUT / f"watch_{name}.stl"), tolerance=0.05, angularTolerance=0.15)
         if name != "band_slot_test":
             cq.exporters.export(obj, str(OUT / f"watch_{name}.step"))
     asm.save(str(OUT / "watch_assembly.step"))
     asm.save(str(OUT / "watch_assembly.glb"))
-    for name, obj in printed.items():
+    for name, obj in {**printed, **printed_v2}.items():
         bb = obj.val().BoundingBox()
         print(f"{name:13s} {bb.xlen:5.1f} x {bb.ylen:5.1f} x {bb.zlen:5.1f} mm  vol {obj.val().Volume() / 1000:.1f} cm3")
     print("exported ->", OUT)
