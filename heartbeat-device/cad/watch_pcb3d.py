@@ -192,7 +192,7 @@ COLORS = {
     "xiao": (0.18, 0.37, 0.72), "dwm": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
     "oled_socket": (0.10, 0.10, 0.11), "switch": (0.20, 0.20, 0.22), "smd": (0.10, 0.10, 0.12), "smd_back": (0.10, 0.10, 0.12), "screws": (0.70, 0.71, 0.74),
     "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_lra": (0.25, 0.45, 0.85), "sens_socket": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
-    "shell_bottom": (0.86, 0.68, 0.62), "shell_top": (0.93, 0.80, 0.74), "disp_holder": (0.70, 0.71, 0.76),
+    "shell_bottom": (0.60, 0.62, 0.65), "shell_top": (0.77, 0.78, 0.80), "disp_holder": (0.70, 0.71, 0.76),
     "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55), "lra": (0.85, 0.65, 0.15),
     "display": (0.10, 0.12, 0.16),
 }
@@ -252,6 +252,8 @@ if __name__ == "__main__":
         asm.add(v, name=k, color=cq.Color(*COLORS[k]))
     for k in ("shell_bottom", "battery", "foam", "sensor", "lra"):
         asm.add(w.bottom if k == "shell_bottom" else w.parts[k], name=k, color=cq.Color(*COLORS[k]))
+    asm.add(w.disp_holder, name="disp_holder", color=cq.Color(*COLORS["disp_holder"]))   # 画面と押さえ枠（上シェル側）
+    asm.add(w.parts["display"], name="display", color=cq.Color(*COLORS["display"]))
     asm.add(w.top, name="shell_top", color=cq.Color(*COLORS["shell_top"]))      # 上シェル（v1）とバンドも見られるように
     asm.add(w.band, name="band", color=cq.Color(*w.COLORS["band"]))
     asm.save(str(OUT / "watch_pcb_assembly.glb"))
