@@ -244,9 +244,11 @@ def uwb_board():
 W_HX, W_HY, W_R = 17.7, 20.7, 2.2            # 基板の外形: ケースの内側 36×42（角 R2.5）より 0.3 小さく
 W_POSTS = [(-7.6, 1.5), (13.0, 1.2)]          # 下シェルの支柱に M2×5 で留める。+X 側（UWB アンテナのそば）は樹脂ねじ
 W_XIAO = (7.4, -10.1)                         # XIAO の中心（USB-C を +X へ）
-W_DWM_C = (6.4, 10.4)                         # DWM3000 の外形の中心（23×13、長辺 X、アンテナを +X へ）
+W_UWB = (6.07, 17.6, 6.99, 19.01)             # M5Stamp UWB F の外形 (x0, x1, y0, y1)。基板の上に両面テープで寝かせ、アンテナの辺を +X へ
+W_UWB_ANT = 3.7                               # モジュールのアンテナ部（+X の辺から 3.7 mm）。この下は基板なし
+W_J9 = (-14.6, 12.3)                          # UWB 用 FPC コネクタ（0.5 mm 12P）。口を +X（モジュール側）へ向ける
 W_SW = (-11.0, -18.55)                         # 電源スイッチ（上面）。レバーを +Y の側面へ
-W_J6 = (-12.6, 0.0)                           # OLED 用 SMD ソケット（OLED のピン列の真下、Y に並ぶ）
+W_J6 = (-11.6, 0.0)                           # LCD 用 SMD ソケット 1×5（LCD 基板のピン列の真下、Y に並ぶ）。要実測
 W_J1 = (-13.32, 19.1)                         # センサー用の丸ピン IC ソケット（裏）の 1 ピン目。+X へ 7 本並ぶ
 W_BAT = (-13.8, -10.6)                        # 電池の線のパッド
 W_WIRE_NOTCH = (-15.5, -12.6, -8.6)           # 電池の線を通す切り欠き（x, y0, y1）。-X の辺
@@ -266,19 +268,9 @@ def watch_board():
     bd.b.GetDesignSettings().m_CopperEdgeClearance = pcbnew.FromMM(0.3)     # 基板メーカーの標準（JLCPCB など）に合わせる
     mylib = HERE / "pebble.pretty"
 
-    # DWM3000 を先に置いて、アンテナのキープアウトから角の切り欠きを決める
-    u3 = bd.fp("RF_Module", "DWM1000", "U3", "DWM3000", 0, 0, -90)
-    bb = [b for b in bd.geometry()["bodies"] if b["ref"] == "U3"][0]
-    u3.SetPosition(P(W_DWM_C[0] - (bb["x0"] + bb["x1"]) / 2, W_DWM_C[1] - (bb["y0"] + bb["y1"]) / 2))
-    ko = []
-    for z in u3.Zones():
-        for i in range(z.GetNumCorners()):
-            ko.append(cad(z.GetCornerPosition(i)))
-    kx0 = min(x for x, _ in ko)
-    pad_x1 = max(cad(p.GetPosition())[0] + pcbnew.ToMM(p.GetBoundingBox().GetWidth()) / 2 for p in u3.Pads())
-    # アンテナ（モジュールの +X 側 10 mm）の下は基板なし。X はパッドから 0.5 mm、Y はモジュールのふちから 0.3 mm
-    notch_x = round(max(kx0 - 0.3, pad_x1 + 0.5), 2)
-    notch_y = round(W_DWM_C[1] - 6.5 - 0.3, 2)
+    # UWB モジュールは基板に載せるだけ（FPC ケーブルでつなぐ）。アンテナ部の下だけ角を切り欠く
+    notch_x = round(W_UWB[1] - W_UWB_ANT - 0.3, 2)
+    notch_y = round(W_UWB[2] - 0.3, 2)
 
     X, Y, r = W_HX, W_HY, W_R
     wx, wy0, wy1 = W_WIRE_NOTCH
@@ -291,19 +283,20 @@ def watch_board():
         bd.hole(f"H{i + 1}", x, y)
 
     bd.fp("pebble", "XIAO_ESP32C3_SMD", "U1", "XIAO_ESP32C3", *W_XIAO, 180, libdir=mylib)
-    bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x04_P2.54mm_Vertical_SMD_Pin1Left", "J6", "OLED_socket", *W_J6, 0)
+    bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x05_P2.54mm_Vertical_SMD_Pin1Left", "J6", "LCD_socket", *W_J6, 0)
+    bd.fp("Connector_FFC-FPC", "Hirose_FH12-12S-0.5SH_1x12-1MP_P0.50mm_Horizontal", "J9", "Stamp_UWB_F", *W_J9, 90)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x07_P2.54mm_Vertical", "J1", "MAX30102_socket", *W_J1, 90, back=True)
     bd.fp("Button_Switch_SMD", "SW_SPDT_PCM12", "SW1", "C&K_PCM12", *W_SW, 0)            # レバーを -Y の側面へ
     bd.fp("pebble", "BAT_Pads_SMD", "J3", "LiPo", *W_BAT, libdir=mylib)
     # 抵抗・コンデンサ（上面）
     for i, ref in enumerate(["R1", "R2", "R3"]):
-        bd.fp("Resistor_SMD", "R_0603_1608Metric", ref, "4.7k", -14.6 + 1.6 * i, 7.6, 90)
+        bd.fp("Resistor_SMD", "R_0603_1608Metric", ref, "4.7k", -7.2 + 1.55 * i, 8.5, 90)   # J9 の固定パッドをよける
     bd.fp("Resistor_SMD", "R_0603_1608Metric", "R4", "220k", -10.0, -13.0, 90)
     bd.fp("Resistor_SMD", "R_0603_1608Metric", "R5", "220k", -8.4, -13.0, 90)
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C4", "100n", -6.8, -13.0, 90)
-    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R6", "10k", -9.8, 7.6, 90)            # UWB_CS プルアップ
-    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C5", "10u", -7.6, 11.4, 90)          # DWM3000 の VDD のそば
-    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C6", "100n", -7.6, 14.6, 90)
+    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R6", "10k", -8.75, 8.5, 90)            # UWB_CS プルアップ
+    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C5", "10u", -2.3, 8.5, 90)           # 3V3（ケーブルの通り道の外。+Y の辺は J1 の穴があるので置かない）
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C6", "100n", -0.5, 8.5, 90)
     # ハプティクドライバと LRA のパッド（裏）
     bd.fp("Package_SO", "VSSOP-10_3x3mm_P0.5mm", "U2", "DRV2605L", *W_U2, back=True)
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C7", "1u", W_U2[0], W_U2[1] + 3.4, 0, back=True)
@@ -314,7 +307,9 @@ def watch_board():
     bd.text("Heartbeat v1", -7.4, -7.8, 0.8)
     bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90)
     bd.text("SENSOR", W_J1[0] + 7.62, W_J1[1] - 2.3, 0.8, layer=pcbnew.B_SilkS)
-    bd.text("OLED", W_J6[0] + 3.7, W_J6[1], 0.8, 90)
+    bd.text("LCD", W_J6[0] + 3.7, W_J6[1], 0.8, 90)
+    bd.text("UWB", W_J9[0] + 1.0, W_J9[1] - 6.0, 0.8)
+    bd.rect(W_UWB[0], W_UWB[1], W_UWB[2], W_UWB[3], layer=pcbnew.Dwgs_User)   # M5Stamp UWB F の置き場所
     bd.text("HAPTIC", W_U2[0] - 1.0, W_U2[1] - 5.8, 0.8, layer=pcbnew.B_SilkS)
     bd.rect(notch_x, X + 0.3, notch_y, Y, layer=pcbnew.Dwgs_User)          # UWB アンテナの下（基板なし）
     bd.save()

@@ -527,7 +527,7 @@ def build_uwb():
 
 
 def build_watch():
-    """腕時計型のメイン基板（1 枚）。UWB 子基板をやめて DWM3000 を直付けにした版"""
+    """腕時計型のメイン基板（1 枚）。UWB は M5Stamp UWB F を FPC ケーブルでつなぐ"""
     s = Sch()
     custom_text = "(kicad_symbol_lib (version 20220914) (generator pebble_gen)\n" + xiao_symbol_text() + "\n)\n"
     s.lib("pebble:XIAO_ESP32C3", custom_text)
@@ -539,7 +539,7 @@ def build_watch():
           "15": "VBAT_SW", "16": "GND"}
     for n, net in u1.items():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
-    s.text("U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to DWM3000:\nR6 pulls UWB_CS high so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known", 48.26, 93.98)
+    s.text("U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to the UWB module (J9):\nR6 pulls UWB_CS high so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known", 48.26, 93.98)
 
     # ---- J1 MAX30102 module: low-profile round-pin socket on the board's back, the sensor's pins plug in from below
     s.place("Connector_Generic:Conn_01x07", "J1", "MAX30102_socket", 142.24, 55.88,
@@ -581,17 +581,30 @@ def build_watch():
            "C7 = REG bypass, C8/C9 = VDD bypass, all close to U2 (back).\nJ5 = two pads on the BACK next to the LRA:\n"
            "solder the LRA VG1040003D leads there (polarity free).\nRun auto-calibration once: LRA mode, 2.5 Vrms, 170 Hz", 127.0, 163.83)
 
-    # ---- J6 0.96" I2C OLED (SSD1306, 0x3C): low-profile SMD socket
-    s.place("Connector_Generic:Conn_01x04", "J6", "OLED_socket", 205.74, 55.88,
-            fp="Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical_SMD_Pin1Left")
-    j6 = {"1": "GND", "2": "+3V3", "3": "SCL", "4": "SDA"}
+    # ---- J6 I2C character LCD (Switch Science SSCI-014052: AQM0802A 8x2, ST7032, 0x3E): low-profile SMD socket
+    s.place("Connector_Generic:Conn_01x05", "J6", "LCD_socket", 205.74, 55.88,
+            fp="Connector_PinSocket_2.54mm:PinSocket_1x05_P2.54mm_Vertical_SMD_Pin1Left")
+    j6 = {"1": "NC", "2": "+3V3", "3": "GND", "4": "SDA", "5": "SCL"}   # LCD board pins XRST VDD GND SDA SCL
     for n, net in j6.items():
         s.connect("J6", n, net, stub=10.16 if n == "2" else 5.08)
-    s.text("J6: low-profile (5 mm) SMD 1x4 socket right under the\nOLED pins (no pins through the board: the battery is below).\nOLED pins cut to ~4 mm. Order GND VCC SCL SDA\n(some boards: VCC GND ... check silkscreen and swap nets!)", 190.5, 74.93)
+    s.text("J6: low-profile (5 mm) SMD 1x5 socket right under the LCD board's\npin row (XRST VDD GND SDA SCL). XRST unused (SJ2 left closed).\nThe LCD board already has I2C pull-ups: R1/R2 can be left off.\nST7032 is 0x3E (no clash with 0x57 / 0x5A)", 200.66, 83.82)
 
-    # ---- U3 DWM3000 soldered on the main board
-    add_dwm(s, 299.72, 78.74, 254.0, 129.54,
-            "Its antenna sits in the board's corner cut-out at the USB-C end (above the LRA).")
+    # ---- J9 FPC connector for the M5Stamp UWB F (QM33120W) module, 0.5 mm 12P
+    s.place("Connector_Generic:Conn_01x12", "J9", "Stamp_UWB_F", 299.72, 78.74,
+            fp="Connector_FFC-FPC:Hirose_FH12-12S-0.5SH_1x12-1MP_P0.50mm_Horizontal")
+    j9 = {"1": "+3V3", "2": "+3V3", "3": "NC", "4": "UWB_IRQ", "5": "GND", "6": "NC", "7": "GND",
+          "8": "UWB_MISO", "9": "UWB_MOSI", "10": "UWB_CS", "11": "GND", "12": "UWB_SCK"}
+    for n, net in j9.items():
+        if n == "2":   # pin 2 joins pin 1's stub: one +3V3 symbol for both
+            x1, y1, dx1, dy1 = s.pin_pos("J9", "1")
+            x2, y2, _, _ = s.pin_pos("J9", "2")
+            ex = x1 + dx1 * 10.16
+            s.wire(x2, y2, ex, y2)
+            s.wire(ex, y2, ex, y1)
+            s.junction(ex, y1)
+            continue
+        s.connect("J9", n, net, stub=10.16 if n == "1" else 5.08)
+    s.text("J9: 0.5 mm 12P FPC to the M5Stamp UWB F (module pins: 1-2 3V3, 3 GP7, 4 IRQ,\n5 WAKEUP, 6 RSTn, 7 GND, 8 MISO, 9 MOSI, 10 CSn, 11 GND, 12 CLK).\nWAKEUP tied low, RSTn open (10k pull-up on the module), GP7 unused.\nUse the bundled same-side cable. BEFORE POWER-ON check with a meter that\nJ9 pin 1/2 reach the module's 3V3 and pin 7/11 its GND: a reversed cable kills it.\nModule sits at the USB-C end, antenna over the board cut-out (no copper under it)", 254.0, 124.46)
     s.place("Device:R", "R6", "10k", 345.44, 132.08, fp=FP_R)
     s.connect("R6", "1", "+3V3")
     s.connect("R6", "2", "UWB_CS")
@@ -601,7 +614,7 @@ def build_watch():
     s.place("Device:C", "C6", "100n", 370.84, 132.08, fp=FP_C)
     s.connect("C6", "1", "+3V3")
     s.connect("C6", "2", "GND")
-    s.text("R6: CS pull-up (keeps XIAO D9/MISO quiet at boot)\nC5/C6: next to DWM3000 VDD3V3", 345.44, 147.32)
+    s.text("R6: CS pull-up (keeps XIAO D9/MISO quiet at boot)\nC5/C6: next to J9 (module wants < 12 mVpp ripple)", 345.44, 147.32)
 
     # ---- I2C / INT pull-ups
     for i, (ref, net) in enumerate([("R1", "SDA"), ("R2", "SCL"), ("R3", "PPG_INT")]):
@@ -647,7 +660,7 @@ def write_watch():
     d.mkdir(exist_ok=True)
     sch = build_watch()
     sch.save(d / "watch.kicad_sch", "Heartbeat Pebble v1 (watch)",
-             "XIAO ESP32C3 + DWM3000 + DRV2605L + OLED socket + MAX30102 wires", paper="A3", rev="v1")
+             "XIAO ESP32C3 + Stamp UWB F (FPC) + DRV2605L + LCD socket + MAX30102", paper="A3", rev="v1")
     (d / "sym-lib-table").write_text(
         '(sym_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/../pebble.kicad_sym")(options "")(descr "Heartbeat pebble custom symbols"))\n)\n')
     (d / "fp-lib-table").write_text(

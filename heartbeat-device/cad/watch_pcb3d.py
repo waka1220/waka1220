@@ -6,7 +6,7 @@
 
 KiCad の基板データ（kicad/out/watch_pcb_geometry.json）から基板と部品を立体にして、
 ケース（watch.py）の上下シェル・画面の押さえ枠・電池・フォーム・センサー・LRA・画面とぶつからないか確かめる。
-あわせて、watch.py が仮に置いている部品の箱（XIAO・DWM3000・J6・スイッチ）と KiCad の位置がずれていないかも見る。
+あわせて、watch.py が仮に置いている部品の箱（XIAO・UWB の FPC コネクタ・J6・スイッチ）と KiCad の位置がずれていないかも見る。
 部品の高さは下の数値で決めている（KiCad に 3D モデルが入っていない環境でも見られるように）。
 """
 import json
@@ -123,13 +123,15 @@ def build():
     s["bat_solder"] = union(cq.Workplane("XY").workplane(offset=mb - 0.15).center(pad[("U1", n)]["x"], pad[("U1", n)]["y"])
                             .circle(1.0).extrude(0.15) for n in ("15", "16"))
 
-    # DWM3000: アンテナ側 10 mm を +X へ
-    u3 = body["U3"]
-    ax = u3["x1"] - w.DWM_ANT
-    s["dwm"] = box(u3["x0"] + 0.05, ax, u3["y0"] + 0.05, u3["y1"] - 0.05, mt + CU, mt + w.DWM["h"])
-    s["uwb_antenna"] = box(ax, u3["x1"] - 0.05, u3["y0"] + 0.05, u3["y1"] - 0.05, mt + CU, mt + w.DWM["h"])
+    # UWB モジュール（M5Stamp UWB F）: 基板の上に寝かせてアンテナの辺を +X へ。KiCad では外形の線だけなので watch.py の形を使う
+    s["dwm"] = w.parts["uwb"]
+    s["uwb_antenna"] = w.parts["uwb_antenna"]
+    # FPC コネクタ J9（高さ 2.0）と、そこからモジュールの裏のコネクタへ寝かせた FPC ケーブル
+    j9 = body["J9"]
+    s["uwb_fpc"] = (box(j9["x0"] + 0.05, j9["x1"] - 0.05, j9["y0"] + 0.05, j9["y1"] - 0.05, mt + CU, mt + w.J9["h"])
+                    .union(box(j9["x1"] - 0.05, w.UWB_X0 + 0.4, w.fpc_y[0], w.fpc_y[1], mt + 0.6, mt + 0.9)))
 
-    # 画面用の低背 SMD ソケット（高さ 5 mm）
+    # 画面用の低背 SMD ソケット（高さ 5 mm、1×5）
     j6 = [p for p in g["pads"] if p["ref"] == "J6"]
     jx = body["J6"]["cx"]
     s["oled_socket"] = box(jx - 1.27, jx + 1.27, min(p["y"] for p in j6) - 1.27, max(p["y"] for p in j6) + 1.27, mt + CU, mt + w.J6_H)
@@ -189,12 +191,12 @@ def build():
 
 COLORS = {
     "main_pcb": (0.08, 0.36, 0.22), "pads": (0.86, 0.70, 0.30), "bat_solder": (0.75, 0.75, 0.78), "bat_joint": (0.78, 0.78, 0.80),
-    "xiao": (0.18, 0.37, 0.72), "dwm": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
+    "xiao": (0.18, 0.37, 0.72), "dwm": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30), "uwb_fpc": (0.85, 0.55, 0.20),
     "oled_socket": (0.10, 0.10, 0.11), "switch": (0.20, 0.20, 0.22), "smd": (0.10, 0.10, 0.12), "smd_back": (0.10, 0.10, 0.12), "screws": (0.70, 0.71, 0.74),
     "wire_red": (0.85, 0.12, 0.12), "wire_black": (0.12, 0.12, 0.12), "wire_lra": (0.25, 0.45, 0.85), "sens_socket": (0.10, 0.10, 0.11), "sens_pins": (0.86, 0.70, 0.30),
     "shell_bottom": (0.60, 0.62, 0.65), "shell_top": (0.77, 0.78, 0.80), "disp_holder": (0.70, 0.71, 0.76),
     "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55), "lra": (0.85, 0.65, 0.15),
-    "display": (0.10, 0.12, 0.16),
+    "display": (0.62, 0.70, 0.45), "disp_board": (0.15, 0.35, 0.75),
 }
 
 
@@ -206,7 +208,7 @@ def vol(a, b):
 def check(s):
     print("== 基板 × ケース・部品 干渉チェック (mm^3, 0 なら OK) ==")
     others = {"shell_top": w.top, "shell_bottom": w.bottom, "disp_holder": w.disp_holder,
-              **{k: w.parts[k] for k in ("battery", "foam", "sensor", "lra", "display")}}
+              **{k: w.parts[k] for k in ("battery", "foam", "sensor", "lra", "display", "disp_board")}}
     allowed = {("sens_pins", "sensor"), ("wire_lra", "lra")}         # ピンはセンサーの穴を通る・線の根元は LRA に付いている
     ok = True
     for gn, gs in s.items():
@@ -219,7 +221,7 @@ def check(s):
                 print(f"  NG  {gn:12s} x {on:12s}: {v:.2f}")
     names = list(s)
     skip = {("main_pcb", "pads"), ("main_pcb", "bat_solder"), ("pads", "bat_solder"), ("pads", "smd"), ("pads", "smd_back"), ("pads", "xiao"),
-            ("pads", "dwm"), ("pads", "uwb_antenna"), ("pads", "oled_socket"), ("pads", "switch"),
+            ("pads", "dwm"), ("pads", "uwb_antenna"), ("pads", "uwb_fpc"), ("dwm", "uwb_fpc"), ("pads", "oled_socket"), ("pads", "switch"),
             ("pads", "wire_lra"), ("pads", "sens_socket"), ("pads", "sens_pins"), ("sens_socket", "sens_pins"), ("pads", "wire_red"), ("pads", "wire_black"),
             ("bat_joint", "wire_red"), ("bat_joint", "wire_black"), ("bat_joint", "pads"),
             ("main_pcb", "wire_lra"), ("pads", "screws")}
@@ -236,7 +238,7 @@ def check(s):
     print(f"  センサーの上面 〜 ソケットの下面: {sb.zmin - (w.SENS_ZB + w.SENS_PCB_T):.2f} mm（ピンはソケットに {w.MB_Z0 - 0.5 - sb.zmin:.2f} mm 入る）")
     # watch.py の仮の箱と KiCad の位置のずれ
     print("== watch.py の部品の箱と KiCad のずれ (mm) ==")
-    for kk, wk in (("xiao", "xiao"), ("dwm", "uwb"), ("uwb_antenna", "uwb_antenna"), ("oled_socket", "oled_socket"), ("switch", "switch"), ("sens_socket", "sens_socket")):
+    for kk, wk in (("xiao", "xiao"), ("uwb_fpc", "uwb_fpc"), ("oled_socket", "oled_socket"), ("switch", "switch"), ("sens_socket", "sens_socket")):
         a, b = s[kk].val().BoundingBox(), w.parts[wk].val().BoundingBox()
         dev = max(abs(a.xmin - b.xmin), abs(a.xmax - b.xmax), abs(a.ymin - b.ymin), abs(a.ymax - b.ymax))
         print(f"  {kk:12s} {dev:5.2f}" + ("" if dev < 0.6 else "  ← watch.py を直す"))
@@ -253,6 +255,7 @@ if __name__ == "__main__":
     for k in ("shell_bottom", "battery", "foam", "sensor", "lra"):
         asm.add(w.bottom if k == "shell_bottom" else w.parts[k], name=k, color=cq.Color(*COLORS[k]))
     asm.add(w.disp_holder, name="disp_holder", color=cq.Color(*COLORS["disp_holder"]))   # 画面と押さえ枠（上シェル側）
+    asm.add(w.parts["disp_board"], name="disp_board", color=cq.Color(*COLORS["disp_board"]))
     asm.add(w.parts["display"], name="display", color=cq.Color(*COLORS["display"]))
     asm.add(w.top, name="shell_top", color=cq.Color(*COLORS["shell_top"]))      # 上シェル（v1）とバンドも見られるように
     asm.add(w.band, name="band", color=cq.Color(*w.COLORS["band"]))
