@@ -298,19 +298,25 @@ def watch_board():
     bd.fp(*R, "R4", "220k", -10.0, -13.3, 90)
     bd.fp(*R, "R5", "220k", -8.4, -13.3, 90)
     bd.fp(*C, "C4", "100n", -6.8, -13.3, 90)
-    # 電子ペーパーの昇圧回路（J6 の右、ねじ H1 の左）
+    # 電子ペーパーの昇圧回路。J6 の真ん中のピン（8〜17 番: 信号と 3V3）の前は配線のためにあけ、
+    # 部品はつながるピンの近くに分ける: 上の端（2 番 GDR・3 番 RESE・5 番 VSH2）は J6 の +Y 側、
+    # 下の端（18〜24 番）のコンデンサとチャージポンプ（D1, D2, C12）は J6 の右下
     bd.fp("Inductor_SMD", "L_Changjiang_FNR3015S", "L1", "47u", -8.8, 4.4, 0)
-    bd.fp("Package_TO_SOT_SMD", "SOT-323_SC-70", "Q1", "Si1308EDL", -9.0, 0.6, 90)
-    bd.fp(*R, "R8", "1M", -9.85, -2.9, 90)
-    bd.fp(*R, "R9", "2.2", -8.3, -2.9, 90)
-    bd.fp(*C8, "C12", "4.7u", -6.3, -2.9, 90)
+    bd.fp(*R, "R9", "2.2", -16.05, 10.9, 90)
+    bd.fp(*R, "R8", "1M", -14.55, 10.9, 90)
+    bd.fp("Package_TO_SOT_SMD", "SOT-323_SC-70", "Q1", "Si1308EDL", -11.9, 11.1, 90)
+    bd.fp("Diode_SMD", "D_SOD-123", "D3", "MBR0530", -14.35, 14.0, 0)
+    bd.fp(*C, "C13", "1u", -15.3, 16.1, 0)           # VSH2（5 番）
+    bd.fp(*C, "C14", "1u", -12.3, 16.1, 0)           # 3V3（15・16 番）
     bd.fp(*C8, "C10", "4.7u", 0.4, 1.2, 0)            # 3V3 の入力（XIAO と抵抗の列の間）
-    for i, ref in enumerate(["D1", "D2", "D3"]):
-        bd.fp("Diode_SMD", "D_SOD-123", ref, "MBR0530", -7.6, -5.85 - 2.3 * i, 0)
-    # 電子ペーパーの各電圧のコンデンサ（J6 の +Y 側、もとの J9 の場所）
-    for i, ref in enumerate(["C11", "C13", "C14", "C15", "C16", "C17", "C18", "C19"]):
-        bd.fp(*C, ref, "1u", -15.95 + 1.55 * (i % 4), 11.0 + 4.0 * (i // 4), 90)
-    bd.fp("TestPoint", "TestPoint_Pad_D1.0mm", "TP1", "EPD_BUSY", -12.0, 17.6)
+    for i, ref in enumerate(["C15", "C16", "C11", "C17"]):        # VDD, VSH1, PREVGH, VSL
+        bd.fp(*C, ref, "1u", -9.75 + 1.55 * i, -3.9, 90)
+    bd.fp(*C, "C18", "1u", -9.1, -6.15, 0)           # PREVGL
+    bd.fp(*C, "C19", "1u", -6.1, -6.15, 0)           # VCOM
+    bd.fp("Diode_SMD", "D_SOD-123", "D1", "MBR0530", -8.2, -8.1, 0)
+    bd.fp("Diode_SMD", "D_SOD-123", "D2", "MBR0530", -8.2, -10.45, 0)
+    bd.fp(*C8, "C12", "4.7u", -4.7, -9.1, 90)
+    bd.fp("TestPoint", "TestPoint_Pad_D1.0mm", "TP1", "EPD_BUSY", -8.5, 0.0, back=True)   # 試験用のパッドだけなので裏へ
     # ハプティクドライバと LRA のパッド（裏）
     bd.fp("Package_SO", "VSSOP-10_3x3mm_P0.5mm", "U2", "DRV2605L", *W_U2, back=True)
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C7", "1u", W_U2[0], W_U2[1] + 3.4, 0, back=True)
@@ -318,7 +324,7 @@ def watch_board():
     bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C9", "10u", W_U2[0] - 4.6, W_U2[1], 90, back=True)
     bd.fp("pebble", "LRA_Pads_SMD", "J5", "LRA", *W_LRA_PADS, 180, libdir=mylib, back=True)
 
-    bd.text("Heartbeat v1", -7.4, -7.8, 0.8)
+    bd.text("Heartbeat v1", -7.0, -6.0, 0.8, layer=pcbnew.B_SilkS)
     bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90)
     bd.text("SENSOR", W_J1[0] + 7.62, W_J1[1] - 2.3, 0.8, layer=pcbnew.B_SilkS)
     bd.text("EPD", W_J6[0] + 3.0, W_J6[1] + 10.4, 0.8)

@@ -6,9 +6,14 @@
     python gen_jlc.py                            # ガーバー・ドリル・BOM・CPL
 
 1. 配線ルールを決める（JLCPCB の 2 層の標準で余裕をもって作れる値）
-   - 信号 0.2 mm、電源と GND 0.3 mm、すき間 0.15 mm、ビア 0.6 / 0.3 mm
+   - 信号 0.15 mm、電源と GND 0.3 mm、すき間 0.15 mm、ビア 0.6 / 0.3 mm（JLCPCB の 2 層の最小は 0.127 mm）
+   - J6（0.5 mm ピッチの 24 ピン）のまわりが混むので、信号を細くし、ファンアウト（先にパッドからビアへ逃がす）を使う
 2. Specctra DSN に書き出し、Freerouting（https://github.com/freerouting/freerouting）で配線する
-3. 結果（.ses）を読んで基板に線とビアを入れ、表と裏に GND のベタを敷く
+3. 結果（.ses）を読んで基板に線とビアを入れる。Freerouting 2.1 は途中の段階の結果を書き出すことがあるので、
+   つながっていない線が残っていれば、いまの線を入れたままもう一度 Freerouting にかける（最大 3 回）
+4. 行き止まりの線・ビアを消して、表と裏に GND のベタを敷く
+
+基板のふちから 0.3 mm（JLCPCB の標準）に線が寄らないよう、配線の間だけ外形に沿って細い禁止帯を置く。
 
 Freerouting は Java 21 で動く jar。結果は毎回少し変わるので、出来上がった基板を
 git に入れておき、作り直すのは配置を変えたときだけにする。
@@ -26,8 +31,14 @@ PCB = HERE / "watch" / "watch.kicad_pcb"
 PRO = HERE / "watch" / "watch.kicad_pro"
 WORK = HERE / "out" / "route"
 
-TRACK, POWER_TRACK, CLEAR, VIA_D, VIA_DRILL = 0.2, 0.3, 0.15, 0.6, 0.3
+TRACK, POWER_TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.3, 0.15, 0.6, 0.3
 POWER = ["GND", "+3V3", "VBAT_RAW", "VBAT_SW", "EPD_SW", "LRA+", "LRA-"]
+_removed = []   # 消したものを持っておく（Python に解放させると pcbnew の中の参照が壊れる）
+
+
+def drop(board, item):
+    board.Remove(item)
+    _removed.append(item)
 
 
 def set_rules():
@@ -43,32 +54,21 @@ def set_rules():
 
 
 def export_dsn(board, dsn):
+    # ネットクラス（set_rules でプロジェクトに書いたもの）は KiCad がそのまま DSN のクラスにする
     assert pcbnew.ExportSpecctraDSN(board, str(dsn))
     t = dsn.read_text()
-    # KiCad の DSN は全部のネットを 1 つのクラスにまとめるので、電源のクラスを足す
-    m = re.search(r'\(class kicad_default ""(.*?)\(circuit', t, re.S)
-    nets = m.group(1).split()
-    quoted = {n.strip('"'): n for n in nets}
-    power = [quoted[n] for n in POWER if n in quoted]
-    rest = [n for n in nets if n not in power]
-    um = lambda v: f"{v * 1000:g}"
-    rule = lambda w: f"(rule (width {um(w)}) (clearance {um(CLEAR)}))"
-    via = f'(circuit (use_via "Via[0-1]_{um(VIA_D)}:{um(VIA_DRILL)}_um"))'
-    start = t.index("(class kicad_default")
-    end = t.index("\n", t.index("))", t.index("(rule", start)) + 2)
-    block = (f'    (class kicad_default "" {" ".join(rest)}\n      {via}\n      {rule(TRACK)}\n    )\n'
-             f'    (class Power {" ".join(power)}\n      {via}\n      {rule(POWER_TRACK)}\n    )\n')
-    t = t[:start] + block.lstrip() + t[end:]
-    # ルール全体のすき間もそろえる
-    t = re.sub(r"\(clearance \d+(\.\d+)?\)", f"(clearance {um(CLEAR)})", t)
-    dsn.write_text(t)
+    assert "(class Power" in t, "電源のネットクラスが DSN に入っていない"
 
 
 def run_freerouting(jar, dsn, ses):
-    cmd = ["java", "-jar", str(jar), "-de", str(dsn), "-do", str(ses), "-mp", "200",
+    # 回数を決めないと終わらないことがある。最適化を 1 スレッドにするのは、複数スレッドだと
+    # 書き出す結果が途中の段階のものになることがあったため
+    cmd = ["java", "-jar", str(jar), "-de", str(dsn), "-do", str(ses),
+           "--router.max_passes=100", "--router.job_timeout=00:04:00", "--router.optimizer.max_threads=1",
+           "--router.fanout.enabled=true",
            "--gui.enabled=false", "--api_server.enabled=false",
            "--usage_and_diagnostic_data.disable_analytics=true"]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     log = r.stdout + r.stderr
     (WORK / "freerouting.log").write_text(log)
     assert ses.exists(), log[-3000:]
@@ -134,6 +134,85 @@ def import_ses(board, ses):
     return n_seg, n_via
 
 
+EDGE_KEEPOUT = 0.15    # 外形の線の両側にこの幅の禁止帯。線とのすき間 0.15 と足して、ふちから 0.3 mm 以上
+
+
+def edge_keepouts(board):
+    zones = []
+    for d in board.GetDrawings():
+        if d.GetLayer() != pcbnew.Edge_Cuts or d.GetShape() != pcbnew.SHAPE_T_SEGMENT:
+            continue
+        a, b = d.GetStart(), d.GetEnd()
+        dx, dy = b.x - a.x, b.y - a.y
+        n = (dx * dx + dy * dy) ** 0.5
+        if n == 0:
+            continue
+        h = pcbnew.FromMM(EDGE_KEEPOUT)
+        ux, uy = dx / n * h, dy / n * h                  # 線の向き（端も h だけのばす）
+        px, py = -uy, ux                                 # 直角の向き
+        pts = [(a.x - ux + px, a.y - uy + py), (b.x + ux + px, b.y + uy + py),
+               (b.x + ux - px, b.y + uy - py), (a.x - ux - px, a.y - uy - py)]
+        z = pcbnew.ZONE(board)
+        z.SetIsRuleArea(True)
+        z.SetDoNotAllowTracks(True)
+        z.SetDoNotAllowVias(True)
+        z.SetDoNotAllowCopperPour(False)
+        z.SetDoNotAllowPads(False)
+        z.SetDoNotAllowFootprints(False)
+        ls = pcbnew.LSET()
+        ls.AddLayer(pcbnew.F_Cu)
+        ls.AddLayer(pcbnew.B_Cu)
+        z.SetLayerSet(ls)
+        o = z.Outline()
+        o.NewOutline()
+        for x, y in pts:
+            o.Append(int(x), int(y))
+        board.Add(z)
+        zones.append(z)
+    return zones
+
+
+def unrouted(board):
+    board.BuildConnectivity()
+    return board.GetConnectivity().GetUnconnectedCount(False)
+
+
+def report_unrouted(board, path):
+    """つながっていない所を DRC の報告から抜き出してファイルに書く"""
+    rpt = path.with_suffix(".rpt")
+    pcbnew.WriteDRCReport(board, str(rpt), pcbnew.EDA_UNITS_MILLIMETRES, False)
+    lines = []
+    for item in re.split(r"\n(?=\[)", rpt.read_text()):
+        if item.startswith("[unconnected_items]"):
+            lines.append(" / ".join(l.strip() for l in item.splitlines()[2:4]))
+    path.write_text("\n".join(lines) + "\n")
+    return lines
+
+
+def cleanup(board):
+    """長さ 0 の線、行き止まりの線、片側の層にしかつながっていないビアを消す（なくなるまでくり返す）"""
+    before = unrouted(board)
+    removed = 0
+    while True:
+        board.BuildConnectivity()
+        c = board.GetConnectivity()
+        tracks = [t for t in board.GetTracks() if t.GetClass() == "PCB_TRACK"]
+        dead = [t for t in tracks if t.GetLength() == 0 or c.TestTrackEndpointDangling(t, False)]
+        for v in [t for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]:
+            pos, net = v.GetPosition(), v.GetNetCode()
+            layers = {t.GetLayer() for t in tracks if t not in dead and t.GetNetCode() == net
+                      and (t.GetStart() == pos or t.GetEnd() == pos)}
+            if len(layers) < 2:
+                dead.append(v)
+        if not dead:
+            break
+        for t in dead:
+            drop(board, t)
+        removed += len(dead)
+    assert unrouted(board) == before, "掃除で配線が切れた"
+    return removed
+
+
 def gnd_pour(board):
     """表と裏の全面に GND のベタ（基板の外形に沿って、ふちから 0.3 mm 下げる）"""
     outline = pcbnew.SHAPE_POLY_SET()
@@ -159,18 +238,34 @@ def main(jar):
     WORK.mkdir(parents=True, exist_ok=True)
     set_rules()
     board = pcbnew.LoadBoard(str(PCB))
-    for t in list(board.GetTracks()):           # やり直しのときは前の配線を消す
-        board.Remove(t)
-    for z in list(board.Zones()):
-        board.Remove(z)
+    # やり直しのときは前のベタと配線を消す（ベタが先。線を先に消すと pcbnew の Python からベタを扱えなくなる）
+    for z in [board.GetArea(i) for i in range(board.GetAreaCount())]:
+        drop(board, z)
+    for t in list(board.GetTracks()):
+        drop(board, t)
+    keepouts = edge_keepouts(board)
     dsn, ses = WORK / "watch.dsn", WORK / "watch.ses"
-    ses.unlink(missing_ok=True)
-    export_dsn(board, dsn)
-    run_freerouting(jar, dsn, ses)
-    n_seg, n_via = import_ses(board, ses)
+    for k in range(3):
+        ses.unlink(missing_ok=True)
+        export_dsn(board, dsn)                  # いまの線も DSN に入るので、2 回目からは残りだけを配線する
+        run_freerouting(jar, dsn, ses)
+        for t in list(board.GetTracks()):
+            drop(board, t)
+        n_seg, n_via = import_ses(board, ses)
+        left = unrouted(board)
+        print(f"run {k + 1}: segments {n_seg}, vias {n_via}, unrouted {left}", flush=True)
+        for line in report_unrouted(board, WORK / f"unrouted_{k + 1}.txt"):
+            print("   ", line, flush=True)
+        if not left:
+            break
+    for z in keepouts:
+        drop(board, z)
+    print("removed dangling", cleanup(board))
     gnd_pour(board)
     pcbnew.SaveBoard(str(PCB), board)
-    print(f"segments {n_seg}, vias {n_via}")
+    left = unrouted(board)
+    print("unrouted after pour", left)
+    assert not left
 
 
 if __name__ == "__main__":

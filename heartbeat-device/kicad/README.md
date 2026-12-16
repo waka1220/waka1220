@@ -7,10 +7,14 @@
 
 ```
 python gen_kicad.py         # 回路図（watch/watch.kicad_sch と、前の版の pebble / uwb）
-python gen_pcb.py --watch   # 基板（watch/watch.kicad_pcb）→ out/watch_pcb_geometry.json
-python gen_jlc.py           # JLCPCB に出す BOM と CPL（上面の部品だけ）→ jlc/
+python gen_pcb.py --watch   # 部品の配置（配線なし）→ watch/watch.kicad_pcb, out/watch_pcb_geometry.json
+python route_watch.py freerouting-2.1.0.jar   # 自動配線 + GND ベタ（Freerouting、Java 21）
+python gen_jlc.py           # JLCPCB に出すもの: ガーバー zip、BOM、CPL → jlc/
 cd ../cad && python watch_pcb3d.py   # 基板の 3D と、ケース（watch.py）との干渉チェック
 ```
+
+配線した基板は git に入れてある。`gen_pcb.py --watch` を走らせると配線が消えるので、配置を変えたときだけ
+`route_watch.py` までやり直す（Freerouting の結果は毎回少し変わる）。
 
 - 外形 35.4×41.4 mm（ケースの内側より 0.3 mm 小さい角 R2.2 の四角）、板厚 1.0 mm。座標は `cad/watch.py` と同じ（KiCad 上では (100 + x, 100 − y) mm）。
   X = バンドの方向（USB-C は +X の端面）、Y = 腕に沿う方向。
@@ -25,28 +29,37 @@ cd ../cad && python watch_pcb3d.py   # 基板の 3D と、ケース（watch.py�
   ピン列の位置（今はモジュールのふちから 1.1 mm と仮置き）とソケットの高さ（`cad/watch.py` の `SENS_ROW_Y` / `SENS_SOCK_H`）は要実測。
 - 上面: XIAO（U1）、UWB 用 FPC コネクタ J9（Hirose FH12-12S-0.5SH、口を +X のモジュール側へ）、電子ペーパー用 FPC コネクタ J6、電源スイッチ SW1（レバーを -Y の側面へ）、電池のパッド J3、抵抗・コンデンサ。
   - **J6**（JUSHUO AFC07-S24FCA-00、0.5 mm 24P）: -X の辺。口を -X の壁へ向ける（口の x = -17.0、y = 0）。パネルの FPC は折り返して壁ぎわを下り、横から差さる。ケースの -X の壁のリップはここだけ切ってある。
-  - **電子ペーパーの電源**: J6 の右に L1・Q1・R8・R9・C12・D1–D3、J6 の +Y 側に各電圧のコンデンサ C11・C13–C19（1 µF ×8）、C10 は XIAO の上。
+  - **電子ペーパーの電源**: J6 の真ん中のピン（8〜17 番: 信号と 3V3）の前は配線のためにあけ、部品はつながるピンの近くに分けた。
+    上の端（2 番 GDR・3 番 RESE・5 番 VSH2）用の Q1・R8・R9・D3・C13・C14 は J6 の +Y 側、L1 は J6 の右上。
+    下の端（18〜24 番）のコンデンサ C11・C15–C19 とチャージポンプ D1・D2・C12 は J6 の右下。C10 は XIAO の上。
+    BUSY のテストパッド TP1 は裏（J6 の裏あたり）。
   - プルアップ R1–R3・R6・R7 と C5・C6 は XIAO の上の列（y = 4.5）。UWB のケーブル（y 9.75〜16.25）の下には部品を置いていない。
   - J9 は液晶のソケットがなくなった分 +X へ寄せた（中心 x = -7.5）。J9 の固定パッドは +Y の辺に並ぶ J1 のスルーホールから離してある。
 - **J9 のケーブルの向き**: 付属のケーブルは同面（両端とも同じ面に接点）。電源を入れる前に J9 の 1・2 番がモジュールの 3V3 に、7・11 番が GND に届いているかテスターで確かめる。
 - **電池はコネクタなし**: プラグを切って、線を -X の辺の切り欠き（y -14.1〜-10.1）から上げ、J3 の +（赤）/ −（黒）にはんだ付けする。
 - ねじ穴 H1 (-4.4, 1.8)、H2 (13.0, 1.2)。H2 は UWB アンテナのそばなので樹脂ねじにする。
-- 配線はまだ（ラッツネストだけ）。電子ペーパーの電源（L1・Q1・D1–D3 のまわり）は太く短く引く。
+- **配線**（`route_watch.py`、2 層）: 信号 0.15 mm、電源と GND（+3V3, VBAT_*, EPD_SW, LRA±）0.3 mm、すき間 0.15 mm、
+  ビア 0.6 / 0.3 mm、基板のふちから 0.3 mm 以上。表と裏の全面に GND のベタ。どれも JLCPCB の 2 層の標準（最小 0.127 mm、
+  ビアの穴 0.3 mm）の範囲で、追加料金はかからない。
 
 DRC（KiCad 7 の pcbnew で確認）で残るのは次だけ。どれも分かっていて置いている:
 - H2 と XIAO のコートヤードが重なる（ねじ頭 φ3.8 と実際のパッドの間は 0.5 mm 以上ある）
-- シルクのはみ出し・重なり、R/C の記号の文字が 0.6 mm（見た目だけ）
-- 配線がまだなので「つながっていない」の警告
+- シルクのはみ出し・重なり、R/C の記号の文字が 0.6 mm（見た目だけ。かすれて読めないことがある）
+
+すき間・ふちからの距離・つながっていない線・行き止まりの線は 0 件。
 
 ### JLCPCB に頼むとき（`jlc/`）
 
 予算は 1 万円以下。**上面だけ・Economic PCBA** にして、Basic 部品を多く使う。
+- `jlc/watch_gerber.zip`: ガーバー（Protel の拡張子）とドリル（Excellon、PTH / NPTH 別）。そのまま JLCPCB の画面に上げる。
+  原点は基板の左下で、CPL の座標と同じ。配線が残っている基板から作ると名前が `watch_gerber_UNROUTED.zip` になる（注文しない）。
+- 基板の注文の設定: 2 層、35.45 × 41.45 mm、**板厚 1.0 mm**（ケースの寸法はこの厚さで合わせてある）、5 枚。
+  ほかは標準（緑、HASL）でよい。小さい基板なので、注文番号のシルクは「位置を指定」か「なし」にしておくと部品の近くに入らない。
 - `jlc/watch_bom_top.csv`（BOM）と `jlc/watch_cpl_top.csv`（部品の位置）は上面の 29 個（14 種類）だけ。LCSC の番号はこの環境から確かめられないので空欄。
   JLCPCB の画面で「検索のヒント」の列の値・大きさから選ぶ（Basic を優先）。
 - 手ではんだ付けするもの: XIAO（U1）、電源スイッチ SW1、裏の DRV2605L（U2）と C7–C9、センサーのソケット J1、電池・LRA の線。
 - 追加料金（Extended 1 種類につき約 3 ドル）がかかりそうなのは L1・Q1・J6・J9、もしかすると D1–D3。
 - 部品の向き（Rotation）は JLCPCB の画面のプレビューで、特に J6・J9・Q1・D1–D3 を確かめる。
-- ガーバーは KiCad で watch.kicad_pcb を開いて出す（配線のあとで）。
 
 ## 石型 v0（前の版）: `pebble.kicad_pro` + `uwb/`
 
