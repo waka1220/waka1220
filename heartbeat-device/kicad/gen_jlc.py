@@ -1,7 +1,11 @@
 """
-JLCPCB の部品実装（Economic PCBA・上面だけ）に出す BOM と CPL を、腕時計型の基板（watch/watch.kicad_pcb）から作る
+JLCPCB に注文するファイルを、腕時計型の基板（watch/watch.kicad_pcb）から作る
 
-    python gen_jlc.py        # jlc/watch_bom_top.csv, jlc/watch_cpl_top.csv
+    python gen_jlc.py        # jlc/watch_gerber.zip（ガーバー + ドリル）, jlc/watch_bom_top.csv, jlc/watch_cpl_top.csv
+
+ガーバーは JLCPCB の KiCad 向けの指定どおり（Protel の拡張子、シルクからレジストの穴を抜く、ドリルは Excellon・mm・
+PTH と NPTH を別ファイル）。座標の原点は基板の左下（ドリル・部品位置の原点にもそこを設定する）なので、
+CPL の座標とガーバーがそのまま合う。配線が終わっていない基板だと zip の名前に _UNROUTED を付けて警告する。
 
 方針: 上面の小さな SMD 部品だけを JLCPCB に載せてもらい、ほかは手ではんだ付けする。
   手付け: XIAO（U1）、電源スイッチ（SW1）、裏の DRV2605L まわり（U2, C7–C9）、センサーのソケット（J1, 裏）、
@@ -10,6 +14,9 @@ LCSC の部品番号はこの環境から確かめられないので空欄にし
 （Basic 部品を優先すると追加料金がかからない）。
 """
 import csv
+import subprocess
+import tempfile
+import zipfile
 from pathlib import Path
 import pcbnew
 
@@ -41,10 +48,41 @@ def hint(val, fp):
     return "要確認"
 
 
+PCB = HERE / "watch" / "watch.kicad_pcb"
+LAYERS = "F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts"
+
+
+def gerbers(b, out):
+    """ガーバーとドリルを書き出して zip にまとめる。配線の残りの数を返す"""
+    b.BuildConnectivity()
+    unrouted = b.GetConnectivity().GetUnconnectedCount(True)
+    name = "watch_gerber" + ("_UNROUTED" if unrouted else "")
+    for old in out.glob("watch_gerber*.zip"):
+        old.unlink()
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        run = lambda *a: subprocess.run(["kicad-cli", "pcb", "export", *a, str(PCB)], check=True, capture_output=True)
+        run("gerbers", "-o", f"{tmp}/", "-l", LAYERS, "--subtract-soldermask", "--use-drill-file-origin", "--no-x2")
+        run("drill", "-o", f"{tmp}/", "--format", "excellon", "--drill-origin", "plot", "-u", "mm",
+            "--excellon-zeros-format", "decimal", "--excellon-oval-format", "alternate", "--excellon-separate-th")
+        files = sorted(p for p in tmp.iterdir() if p.is_file())
+        with zipfile.ZipFile(out / f"{name}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+            for p in files:
+                z.write(p, p.name)
+    print(f"{name}.zip:", " ".join(p.name for p in files))
+    if unrouted:
+        print(f"!! 配線が {unrouted} 本残っている。このまま注文しないこと（route_watch.py で配線する）")
+    return unrouted
+
+
 def main():
-    b = pcbnew.LoadBoard(str(HERE / "watch" / "watch.kicad_pcb"))
+    b = pcbnew.LoadBoard(str(PCB))
     bb = b.GetBoardEdgesBoundingBox()
     ox, oy = bb.GetLeft(), bb.GetBottom()          # 基板の左下を原点（上が +Y）
+    ds = b.GetDesignSettings()
+    if ds.GetAuxOrigin() != pcbnew.VECTOR2I(ox, oy):   # ガーバー・ドリルの原点も同じ点にそろえる
+        ds.SetAuxOrigin(pcbnew.VECTOR2I(ox, oy))
+        pcbnew.SaveBoard(str(PCB), b)
     rows = []
     for f in b.GetFootprints():
         ref = f.GetReference()
@@ -57,6 +95,7 @@ def main():
     rows.sort(key=lambda r: (r["ref"][0], int("".join(c for c in r["ref"] if c.isdigit()) or 0)))
     out = HERE / "jlc"
     out.mkdir(exist_ok=True)
+    gerbers(b, out)
     groups = {}
     for r in rows:
         groups.setdefault((r["val"], r["fp"]), []).append(r["ref"])
