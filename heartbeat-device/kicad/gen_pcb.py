@@ -253,7 +253,8 @@ W_J1 = (-13.32, 19.1)                         # センサー用の丸ピン IC �
 W_BAT = (-13.8, -12.1)                        # 電池の線のパッド
 W_WIRE_NOTCH = (-15.5, -14.1, -10.1)          # 電池の線を通す切り欠き（x, y0, y1）。-X の辺
 W_U2 = (1.2, 8.5)                             # DRV2605L（裏）。LRA のすぐ横、センサーの上
-W_LRA_PADS = (6.0, 13.0)                      # J5（裏）。LRA（中心 10.9, 12.2、φ10）のふち
+W_LRA = (10.9, 12.2, 5.0)                     # LRA（VG1040003D、φ10×4）を裏に両面テープで貼る場所 (x, y, 半径)。cad/watch.py の LRA_C と同じ
+W_LRA_PADS = (4.5, 13.4)                      # J5（裏）。基板の裏に貼る LRA（中心 10.9, 12.2、φ10）のすぐ外。LRA の面がパッドに触れないように
 
 
 def arc(cx, cy, r, a0, a1, n=6):
@@ -323,6 +324,13 @@ def watch_board():
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C8", "1u", W_U2[0], W_U2[1] - 3.4, 0, back=True)
     bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C9", "10u", W_U2[0] - 4.6, W_U2[1], 90, back=True)
     bd.fp("pebble", "LRA_Pads_SMD", "J5", "LRA", *W_LRA_PADS, 180, libdir=mylib, back=True)
+    # LRA を貼る場所の円（裏のシルク）。アンテナの切り欠きにかかる所は描かない
+    cx, cy, r = W_LRA
+    ring = arc(cx, cy, r, 0, 360, 40)
+    for a, b in zip(ring, ring[1:]):
+        if max(a[0], b[0]) < notch_x - 0.3 or min(a[1], b[1]) < notch_y - 0.3:
+            bd.seg(a, b, layer=pcbnew.B_SilkS, w=0.15)
+    bd.text("LRA", cx - 1.5, cy, 0.8, layer=pcbnew.B_SilkS)
 
     bd.text("Heartbeat v1", -7.0, -6.0, 0.8, layer=pcbnew.B_SilkS)
     bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90)

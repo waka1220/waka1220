@@ -9,6 +9,7 @@ Z = 0 が裏ぶたの面（手首側）。センサーの台座だけ Z < 0 に�
   - Apple Watch バンド（44/45/49 mm 用）をはめるスライド溝を、ケースの両端に直接開ける
   - 心拍センサーのチップを裏の台座の面と同じ高さまで出して、肌に直接当てる
   - 電池は裏ぶたの上（メイン基板の下）、XIAO と UWB モジュール（M5Stamp UWB F）はメイン基板の上。電池は -Y 側の列、センサーと LRA は +Y 側の列。
+    LRA はメイン基板の裏に両面テープで貼り、線をすぐ横の J5 にはんだ付けする（裏ぶたは削らない）
     UWB モジュールは基板に寝かせて FPC ケーブルでつなぎ、アンテナの辺を +X（USB 側）の角の切り欠きの上へ
   - 画面は 1.54 インチ電子ペーパー GDEY0154D67（200×200、白黒）。パネルを天井の裏のくぼみに両面テープで貼り、
     表示部だけを窓から見せる。パネルの FPC は -X の端で下へ折り返して、メイン基板の 24P コネクタ（J6）へ差す
@@ -53,7 +54,7 @@ WIRE_NOTCH = (-15.5, -14.1, -10.1)         # 電池の線を通す基板の切�
 ANT_NOTCH = (13.6, 6.69)                  # UWB アンテナの下の基板の切り欠き（ここから +X・+Y の角は基板なし。kicad/gen_pcb.py と同じ）
 POST_R, POST_PILOT, POST_PILOT_DEPTH = 1.6, 1.6, 4.5
 
-# --- 裏ぶたの上（メイン基板の下）: +Y 側に電池、-Y 側に心拍センサーと LRA
+# --- 裏ぶたの上（メイン基板の下）: -Y 側に電池、+Y 側に心拍センサーと LRA（LRA は基板の裏に貼る）
 BATT = dict(l=30.0, w=20.0, h=4.0)        # LiPo 402030（200 mAh 前後）。長辺を X 方向。厚さ 5 mm まで入る
 BATT_Y0 = -20.6                           # 電池の -Y 端（電池は -Y 側の列）
 FOAM_T = 1.0                              # 電池の上の断熱フォーム（5 mm 厚の電池なら外す）
@@ -66,8 +67,10 @@ SENS_ROW_Y = 19.1                         # センサーのピン列（7 本、2
 SENS_SOCK_H = 3.0                         # 基板の裏の丸ピン IC ソケット（1 列 7 ピン）の高さ。要実測
 PAD_H = 0.8                               # 裏の台座の出っ張り（肌に押し当てて外の光を遮る）
 PAD_FLOOR = 0.7                           # 台座の部分の床の厚み
-LRA_D, LRA_H, LRA_FLOOR = 10.0, 4.0, 1.0
+LRA_D, LRA_H = 10.0, 4.0
 LRA_C = (10.9, 12.2)
+LRA_TAPE = 0.1                            # LRA はメイン基板の裏に両面テープで貼る（裏ぶたにポケットは掘らない）
+LRA_Z0 = MB_Z0 - LRA_TAPE - LRA_H          # LRA の下面（裏ぶたの上に 1 mm ほどすき間）
 
 # --- メイン基板の上
 XIAO = dict(l=21.0, w=17.8, h=4.5)        # 長辺を X、USB-C を +X の端面（バンドの溝の上）へ
@@ -225,8 +228,6 @@ bottom = bottom.cut(box(sx0 - 0.2, sx1 + 0.2, sy0 - 0.2, sy1 + 0.2, -PAD_H + PAD
 bottom = bottom.cut(box(SENS_C[0] - SENS_CHIP[0] / 2 - 0.3, SENS_C[0] + SENS_CHIP[0] / 2 + 0.3,
                         SENS_C[1] - SENS_CHIP[1] / 2 - 0.3, SENS_C[1] + SENS_CHIP[1] / 2 + 0.3, -PAD_H - 1, 0.5)
                     .edges("|Z").fillet(0.5))
-# --- LRA ポケット
-bottom = bottom.cut(cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(*LRA_C).circle(LRA_D / 2 + 0.2).extrude(FLOOR))
 # --- メイン基板の支柱と、壁ぞいの受け（両端と +Y の壁。-Y 側は電池とフォームがあるので付けない）
 for px, py in POSTS:
     bottom = bottom.union(cq.Workplane("XY").workplane(offset=FLOOR - 0.5).center(px, py).circle(POST_R).extrude(MB_Z0 - FLOOR + 0.5))
@@ -289,7 +290,7 @@ parts = {
     "sens_socket": box(sens_x0, sens_x1, SENS_ROW_Y - 1.27, SENS_ROW_Y + 1.27, MB_Z0 - SENS_SOCK_H, MB_Z0),
     "sens_pins": cq.Workplane("XY").pushPoints([(SENS_C[0] + (i - 3) * 2.54, SENS_ROW_Y) for i in range(7)])
                  .rect(0.5, 0.5).extrude(MB_Z0 - 0.5 - SENS_ZB).translate((0, 0, SENS_ZB)),
-    "lra": cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(*LRA_C).circle(LRA_D / 2).extrude(LRA_H),
+    "lra": cq.Workplane("XY").workplane(offset=LRA_Z0).center(*LRA_C).circle(LRA_D / 2).extrude(LRA_H),
     "display": box(EPD_X0, EPD_X0 + EPD[0], EPD_CY - EPD[1] / 2, EPD_CY + EPD[1] / 2, EPD_Z0, EPD_TOP - 0.01),
     "epd_fpc": epd_fpc,
 }
@@ -452,6 +453,10 @@ def check():
     print(f"  gap epd_fpc - shells: top {d(parts['epd_fpc'], top):.2f} / bottom {d(parts['epd_fpc'], bottom):.2f} mm")
     print(f"  window rim over panel: {H - EPD_TOP:.2f} mm, AA centre x = {EPD_AA_CX:.2f}")
     print(f"  gap uwb_antenna - lra: {d(parts['uwb_antenna'], parts['lra']):.2f} mm")
+    r, dd = LRA_D / 2, ANT_NOTCH[0] - LRA_C[0]                 # LRA の面のうち、アンテナの切り欠きにかかる弓形
+    seg = r * r * math.acos(min(1, dd / r)) - dd * math.sqrt(max(0, r * r - dd * dd))
+    print(f"  LRA on board back: {100 * (1 - seg / (math.pi * r * r)):.0f}% of its face taped, "
+          f"gap to case floor {LRA_Z0 - FLOOR:.2f} mm")
     print(f"  gap uwb_antenna - xiao: {d(parts['uwb_antenna'], parts['xiao']):.2f} mm")
     print(f"  gap battery(5mm) - mainboard: {MB_Z0 - (FLOOR + 5.0):.2f} mm")
     # 溝の奥の壁の厚み
