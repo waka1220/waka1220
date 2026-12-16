@@ -181,11 +181,10 @@ def build():
                       .ellipse(0.95, 0.72).extrude(0.5).edges(">Z").fillet(0.3))
     s["wire_red"], s["wire_black"] = wires_bat
     s["bat_joint"] = union(joints)
-    # LRA の 2 本: 基板の裏に貼った LRA の横から、すぐ横の J5（裏）へ
+    # LRA の 2 本: LRA のふちから真上の J5（裏）へ
     lra_x0 = w.LRA_C[0] - w.LRA_D / 2
-    zw = w.LRA_Z0 + 1.2
-    s["wire_lra"] = union(tube([(lra_x0 + 0.4, pad[("J5", n)]["y"], zw),
-                                (pad[("J5", n)]["x"], pad[("J5", n)]["y"], zw),
+    s["wire_lra"] = union(tube([(lra_x0 + 0.4, pad[("J5", n)]["y"], w.LRA_FLOOR + w.LRA_H - 0.6),
+                                (pad[("J5", n)]["x"], pad[("J5", n)]["y"], w.LRA_FLOOR + w.LRA_H - 0.6),
                                 (pad[("J5", n)]["x"], pad[("J5", n)]["y"], mb - CU)]) for n in ("1", "2"))
     return s
 
