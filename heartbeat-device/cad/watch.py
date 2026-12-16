@@ -8,10 +8,10 @@ Z = 0 が裏ぶたの面（手首側）。センサーの台座だけ Z < 0 に�
 石型（pebble.py）からの変更:
   - Apple Watch バンド（44/45/49 mm 用）をはめるスライド溝を、ケースの両端に直接開ける
   - 心拍センサーのチップを裏の台座の面と同じ高さまで出して、肌に直接当てる
-  - 画面（OLED）はガラスの長辺を腕の方向（Y）に向けて、横長に見える向き
   - 電池は裏ぶたの上（メイン基板の下）、XIAO と UWB モジュール（M5Stamp UWB F）はメイン基板の上。電池は -Y 側の列、センサーと LRA は +Y 側の列。
     UWB モジュールは基板に寝かせて FPC ケーブルでつなぎ、アンテナの辺を +X（USB 側）の角の切り欠きの上へ
-  - 画面は I2C キャラクタ液晶（スイッチサイエンス SSCI-014052、AQM0802A 8 文字×2 行）。液晶の長辺を腕の方向（Y）へ
+  - 画面は 1.54 インチ電子ペーパー GDEY0154D67（200×200、白黒）。パネルを天井の裏のくぼみに両面テープで貼り、
+    表示部だけを窓から見せる。パネルの FPC は -X の端で下へ折り返して、メイン基板の 24P コネクタ（J6）へ差す
   - USB-C は +X の端面（バンドの溝の上）。上下の分割はほぼ真ん中
 寸法のうち「要実測」は手元の実物を測って書き換える。
 """
@@ -27,13 +27,13 @@ OUT_X = 45.6                              # バンド方向の長さ（両端は
 SE_A, SE_B, SE_N = 30.0, 25.3, 2.5
 # 横から見た形: 高さごとの倍率 (z, X 方向, Y 方向)。±Y の側面は真ん中をふくらませ、上へ向かって大きくすぼめる。
 # 裏の近くは心拍センサーのポケットが角まで来るのですぼめられない
-H = 19.3                                  # 裏ぶたの面 → 上面（液晶の基板 1.6 + 液晶 1.8 が入るように 19.0 から 0.3 上げた）
+H = 19.0                                  # 裏ぶたの面 → 上面（電子ペーパーは 1.0 mm なので、液晶のときに上げた 0.3 を戻した）
 PROFILE = [(0.0, 0.94, 0.985), (0.8, 0.975, 0.99), (2.0, 0.995, 1.0), (4.5, 1.01, 1.025), (9.0, 1.015, 1.04),
            (13.0, 1.01, 1.025), (H - 2.5, 0.99, 0.99), (H - 1.5, 0.96, 0.95), (H - 0.7, 0.92, 0.9), (H, 0.87, 0.84)]
 OUT_Y = 2 * SE_B * max(p[2] for p in PROFILE)
 IN_X, IN_Y, IN_R = 36.0, 42.0, 2.5        # 内側の空間
 FLOOR = 1.6                               # 裏ぶたの厚み
-INNER_TOP_Z = 16.9                        # 天井の高さ（= 液晶の基板の上面）
+INNER_TOP_Z = 17.0                        # 天井の高さ（= 電子ペーパーの裏の面）
 SPLIT_Z = 9.4                             # 上下の分割高さ（ほぼ真ん中。USB-C の穴は上下にまたがる）
 LIP_H, LIP_T, LIP_GAP = 1.8, 1.2, 0.2     # はめ合いリップ
 
@@ -48,8 +48,8 @@ END_WALL = OUT_X / 2 - IN_X / 2           # 両端の壁の厚み（溝 3.4 + �
 # --- メイン基板（KiCad で外形を作り直す）
 MB_Z0, MB_T = 6.8, 1.0
 MB_TOP = MB_Z0 + MB_T
-POSTS = [(-7.6, 1.5), (13.0, 1.2)]        # M2 ねじの支柱（電池の列とセンサーの列の間）。+X 側は UWB モジュールのそばなので樹脂ねじ
-WIRE_NOTCH = (-15.5, -12.6, -8.6)         # 電池の線を通す基板の切り欠き（x, y0, y1）と、そこだけ受けを切る
+POSTS = [(-4.4, 1.8), (13.0, 1.2)]        # M2 ねじの支柱（電池の列とセンサーの列の間）。+X 側は UWB モジュールのそばなので樹脂ねじ
+WIRE_NOTCH = (-15.5, -14.1, -10.1)         # 電池の線を通す基板の切り欠き（x, y0, y1）と、そこだけ受けを切る
 ANT_NOTCH = (13.6, 6.69)                  # UWB アンテナの下の基板の切り欠き（ここから +X・+Y の角は基板なし。kicad/gen_pcb.py と同じ）
 POST_R, POST_PILOT, POST_PILOT_DEPTH = 1.6, 1.6, 4.5
 
@@ -82,28 +82,30 @@ UWB_ANT = 3.7                             # アンテナ部（アンテナの辺
 UWB_X1, UWB_Y0 = 17.6, 6.99               # アンテナの辺（+X）, -Y 端。kicad/gen_pcb.py の W_UWB と同じ
 UWB_X0, UWB_Y1 = UWB_X1 - UWB["l"], UWB_Y0 + UWB["w"]
 UWB_Z0 = MB_TOP + UWB["conn"]             # モジュールの基板の下面（裏のコネクタで基板の上に立つ。すき間は両面テープ）
-J9 = dict(x0=-15.85, x1=-10.15, y0=7.7, y1=16.9, h=2.0)   # UWB 用 FPC コネクタ（Hirose FH12、口は +X）
+J9 = dict(x0=-8.75, x1=-3.05, y0=7.7, y1=16.9, h=2.0)    # UWB 用 FPC コネクタ（Hirose FH12、口は +X）
 FPC_W = 6.5                               # 0.5 mm 12P の FPC ケーブルの幅
-J6_H = 5.0                                # 画面用の低背ピンソケット（1x5, 2.54 mm）
-J3 = dict(x=-13.8, y=-10.6, l=2.0, w=4.6, h=0.6)  # 電池の線のはんだ付けパッド（コネクタは使わない。はんだの盛りまで）
+J6 = dict(x0=-17.05, x1=-12.55, y0=-8.85, y1=8.85, h=2.0)  # 電子ペーパー用 FPC コネクタ（JUSHUO AFC07 24P、口は -X）。高さは要確認
+J3 = dict(x=-13.8, y=-12.1, l=2.0, w=4.6, h=0.6)  # 電池の線のはんだ付けパッド（コネクタは使わない。はんだの盛りまで）
 SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、-Y の壁ぎわ
 SW_ACT, SW_TRAVEL = (1.3, 1.55), 1.5
 SW_X = -11.0                              # 電源スイッチは -Y の側面（センサーのソケットと反対側）
 SW_RECESS = (9.0, 4.0)                    # 指先でレバーに届くくぼみ (幅, 高さ)。奥は壁の内側 0.5 mm まで
 
-# --- 画面: I2C キャラクタ液晶ボード（スイッチサイエンス SSCI-014052 = 秋月 AQM0802A-RN-GBW 8 文字×2 行 + ピッチ変換基板）
-# 液晶の長辺が Y = 腕の方向で横長に見える。ピン列（XRST VDD GND SDA SCL、2.54 mm）は -X 側
-DISP_PCB = (26.0, 30.0, 1.6)              # 変換基板 (x, y, 厚み)。要実測（写真からの見積もり）
-DISP_GLASS = (19.5, 30.0, 1.8)            # 液晶 AQM0802A の外形 (x, y, 厚み)。表示部 27.0 × 10.5
-DISP_GLASS_OFS = (DISP_PCB[0] - DISP_GLASS[0]) / 2   # 液晶はピンと反対の +X のふちにそろえて載っている（要実測）
-DISP_BACK = 0.3                           # 基板裏の部品の高さ（変換基板の裏は部品なし。はんだの盛りだけ）
-DISP_PINS = 5
-DISP_HDR = 2.5                            # ピンヘッダの樹脂の厚み（基板の下）
-DISP_Y = 0.0
-DISP_RECESS = 0.6                         # 液晶の上面を外の面から下げる深さ
-DH_LIP, DH_T = 1.2, 1.2                   # 押さえ枠
-DH_SCREWS = [(-6.0, -17.2), (-6.0, 17.2), (15.8, 0.0)]    # 押さえ枠のねじ（M2×4）
-DH_CB = (4.4, 1.2)                        # 耳の下からのねじ頭の座ぐり (直径, 深さ)。天井が 2.4 mm なので M2×4 が 2.0 mm だけ入るように
+# --- 画面: 1.54 インチ電子ペーパー GDEY0154D67（Good Display。Seeed 104990843 と同じパネル）
+# 外形 37.32 × 31.80 × 1.0。表示部 27.0 角は FPC の辺から 7.92、反対の辺から 2.40（FPC と反対へ 2.76 ずれている）
+# 長い辺をバンドの方向（X）へ。FPC は -X の辺の真ん中から出る（根元の幅 13.9、長さ 14.3）
+EPD = (37.32, 31.80, 1.0)                 # (x, y, 厚み)
+EPD_X0 = -18.4                            # FPC の辺（-X 側）の x。+X の辺は 18.92 で、端の壁に 0.9 入る
+EPD_CY = 0.0
+EPD_AA = 27.0
+EPD_AA_CX = EPD_X0 + 7.92 + EPD_AA / 2    # 表示部の中心（x = 3.02）
+EPD_Z0 = INNER_TOP_Z                      # パネルの裏の面（天井と同じ高さ）。上は H - (EPD_Z0 + 1.0) = 1.0 mm の縁で押さえる
+EPD_WIN = EPD_AA + 0.6                    # 窓（表示部より 0.3 mm ずつ大きい）
+EPD_FPC_W = 13.9
+EPD_FPC_EXIT_Z = EPD_Z0 + 0.55            # FPC がパネルから出る高さ（下のガラスの上面）。要実測
+EPD_FOLD_R = 0.6                          # パネルの裏へ折り返す半径
+EPD_FPC_X = -17.7                         # 下へ落ちる部分の x（壁の内側から 0.3）
+EPD_FPC_T = 0.12
 
 OUT = Path(__file__).parent / "out"
 
@@ -149,18 +151,19 @@ inner = rrect(IN_X, IN_Y, IN_R, FLOOR, INNER_TOP_Z)
 shell = outer.cut(inner)
 
 # ============================================================
-# 画面: ガラス全体の窓。基板の上面を天井に当てる
+# 画面: 天井の裏にパネルのくぼみ、表には表示部だけの窓。-X の端は FPC の折り返しの逃げ
 # ============================================================
-DISP_PCB_BOT = INNER_TOP_Z - DISP_PCB[2]
-g_top = H - DISP_RECESS
-g_cx, g_cy = DISP_GLASS_OFS, DISP_Y
-assert abs(DISP_PCB_BOT + DISP_PCB[2] + DISP_GLASS[2] - g_top) < 1e-6, "ガラスの高さが合わない"
-disp_win = (box(g_cx - DISP_GLASS[0] / 2 - 0.2, g_cx + DISP_GLASS[0] / 2 + 0.2, g_cy - DISP_GLASS[1] / 2 - 0.2, g_cy + DISP_GLASS[1] / 2 + 0.2,
-                INNER_TOP_Z - 0.1, H + 1).edges("|Z").fillet(0.5))
-shell = shell.cut(disp_win)
-# 押さえ枠の下穴（φ1.6、深さ 2.0。天板は 2.4 mm）
-shell = shell.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(0.8).extrude(2.0 + 0.5).translate((0, 0, INNER_TOP_Z - 0.5)))
-assert H - INNER_TOP_Z - 2.0 >= 0.39, "押さえ枠の下穴が天板を突き抜ける"
+EPD_TOP = EPD_Z0 + EPD[2]
+ex0, ex1 = EPD_X0 - 0.2, EPD_X0 + EPD[0] + 0.2
+ey0, ey1 = EPD_CY - EPD[1] / 2 - 0.2, EPD_CY + EPD[1] / 2 + 0.2
+epd_pocket = box(ex0, ex1, ey0, ey1, INNER_TOP_Z - 0.1, EPD_TOP)
+epd_win = (box(EPD_AA_CX - EPD_WIN / 2, EPD_AA_CX + EPD_WIN / 2, EPD_CY - EPD_WIN / 2, EPD_CY + EPD_WIN / 2, EPD_TOP - 0.1, H + 1)
+           .edges("|Z").fillet(1.0))
+fold_x0 = EPD_X0 - 2 * EPD_FOLD_R - EPD_FPC_T - 0.4
+epd_fold = box(fold_x0, EPD_FPC_X, EPD_CY - EPD_FPC_W / 2 - 0.4, EPD_CY + EPD_FPC_W / 2 + 0.4,
+               EPD_FPC_EXIT_Z - 2 * EPD_FOLD_R - 0.6, EPD_FPC_EXIT_Z + 0.4)
+shell = shell.cut(epd_pocket).cut(epd_win).cut(epd_fold)
+assert H - EPD_TOP >= 0.8, "窓の縁が薄すぎる"
 
 # ============================================================
 # USB-C（+X の端面、バンドの溝の上）と電源スイッチ（-Y の側面）
@@ -206,7 +209,8 @@ lip = (rrect(IN_X, IN_Y, IN_R, SPLIT_Z, SPLIT_Z + LIP_H, grow=-LIP_GAP)
 xx0 = XIAO_X1 - XIAO["l"]
 lip_keepout = [box(xx0 - 0.3, XIAO_X1 + 1.5, XIAO_CY - XIAO["w"] / 2 - 0.3, XIAO_CY + XIAO["w"] / 2 + 0.3, MB_TOP - 0.1, 30),
                box(UWB_X0 - 0.3, UWB_X1 + 1.5, UWB_Y0 - 0.3, UWB_Y1 + 0.3, MB_TOP - 0.1, 30),
-               box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, -50, SW_Y1 + SW_BODY[1] + 0.4, MB_TOP - 0.1, 30)]
+               box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, -50, SW_Y1 + SW_BODY[1] + 0.4, MB_TOP - 0.1, 30),
+               box(-50, J6["x0"] + 1.2, J6["y0"] - 0.5, J6["y1"] + 0.5, MB_TOP - 0.1, 30)]   # 電子ペーパーのコネクタと FPC
 for k in lip_keepout:
     lip = lip.cut(k)
 lip = lip.cut(cq.Workplane("XY").pushPoints(POSTS).circle(2.2).extrude(30).translate((0, 0, MB_TOP - 0.1)))   # ねじの頭
@@ -237,29 +241,6 @@ ledge = ledge.cut(box(sens_x0 - 0.4, sens_x1 + 0.4, SENS_ROW_Y - 1.27 - 0.4, 50,
 bottom = bottom.union(ledge)
 
 # ============================================================
-# 画面の押さえ枠（別パーツ）: コの字（ピン側の +Y は開ける）、ねじ 3 本で天井へ
-# ============================================================
-dx, dy0, dy1 = DISP_PCB[0] / 2, DISP_Y - DISP_PCB[1] / 2, DISP_Y + DISP_PCB[1] / 2
-DH_Z0 = DISP_PCB_BOT - DH_T
-hdr_x = -DISP_PCB[0] / 2 + 1.4          # 液晶ボードのピン列の中心（-X 側）。要実測
-hdr_h = (DISP_PINS - 1) * 2.54 / 2 + 1.27  # ピン列の半分の長さ
-disp_holder = (box(-dx - 0.1, dx + 0.1, dy0 - 0.1, dy0 + DH_LIP, DH_Z0, DISP_PCB_BOT)          # -Y のふち
-               .union(box(-dx - 0.1, dx + 0.1, dy1 - DH_LIP, dy1 + 0.1, DH_Z0, DISP_PCB_BOT))  # +Y のふち
-               .union(box(dx - DH_LIP, dx + 0.1, dy0 - 0.1, dy1 + 0.1, DH_Z0, DISP_PCB_BOT)))   # +X のふち（ピンのある -X は開ける）
-ears = []
-for (ex0, ex1), (ey0, ey1), low, tall in [
-        ((-10.0, -2.0), (-19.4, dy0 + DH_LIP), (dy0 - 0.1, dy0 + DH_LIP), (-19.4, dy0 - 0.2)),
-        ((-10.0, -2.0), (dy1 - DH_LIP, 19.4), (dy1 - DH_LIP, dy1 + 0.1), (dy1 + 0.2, 19.4))]:
-    ears.append(box(ex0, ex1, ey0, ey1, DH_Z0, DISP_PCB_BOT))   # 下の段: 基板の下から耳の先まで（枠と耳をつなぐ）
-    ears.append(box(ex0, ex1, *tall, DH_Z0, INNER_TOP_Z))
-ears.append(box(dx - DH_LIP, 17.6, -4.0, 4.0, DH_Z0, DISP_PCB_BOT))       # +X の耳: 基板の下
-ears.append(box(dx + 0.2, 17.6, -4.0, 4.0, DH_Z0, INNER_TOP_Z))           # 基板の外で天井まで
-for e in ears:
-    disp_holder = disp_holder.union(e)
-disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(1.15).extrude(10).translate((0, 0, DH_Z0 - 1)))
-disp_holder = disp_holder.cut(cq.Workplane("XY").pushPoints(DH_SCREWS).circle(DH_CB[0] / 2).extrude(DH_CB[1] + 1).translate((0, 0, DH_Z0 - 1)))
-
-# ============================================================
 # 部品のダミー
 # ============================================================
 xy0 = -IN_Y / 2 + 0.1
@@ -270,6 +251,17 @@ mainboard = (rrect(IN_X, IN_Y, IN_R, MB_Z0, MB_TOP, grow=-0.3)
              .cut(box(ANT_NOTCH[0], big, ANT_NOTCH[1], big, MB_Z0 - 1, MB_TOP + 1))   # アンテナの下は切り欠く（kicad/gen_pcb.py と同じ）
              .cut(box(-big, WIRE_NOTCH[0], WIRE_NOTCH[1], WIRE_NOTCH[2], MB_Z0 - 1, MB_TOP + 1))   # 電池の線を通す
              .cut(cq.Workplane("XY").pushPoints(POSTS).circle(1.1).extrude(5).translate((0, 0, MB_Z0 - 1))))
+# 電子ペーパーの FPC: パネルの -X の辺から出て、すぐ下へ 180° 折り返してパネルの裏を +X へ戻り、
+# 壁ぎわで下へ曲がって基板の上で +X へ向きを変え、J6 の口へ入る（長さ 1.9 + 1.1 + 6.2 + 1.1 + 差し込み 3 ≒ 13.3 mm、パネルの FPC は 14.3 mm）
+fy0, fy1 = EPD_CY - EPD_FPC_W / 2, EPD_CY + EPD_FPC_W / 2
+fz_top, fz_low = EPD_FPC_EXIT_Z, EPD_FPC_EXIT_Z - 2 * EPD_FOLD_R
+fz_in = MB_TOP + 1.0                       # J6 の口の高さ（要確認）
+fx_out = EPD_X0 - EPD_FOLD_R - EPD_FPC_T
+epd_fpc = (box(fx_out + EPD_FPC_T, EPD_X0, fy0, fy1, fz_top, fz_top + EPD_FPC_T)                 # パネルから出た所
+           .union(box(fx_out, fx_out + EPD_FPC_T, fy0, fy1, fz_low - EPD_FPC_T, fz_top + EPD_FPC_T))  # 折り返し
+           .union(box(fx_out, EPD_FPC_X + EPD_FPC_T, fy0, fy1, fz_low - EPD_FPC_T, fz_low))       # パネルの裏を戻る
+           .union(box(EPD_FPC_X, EPD_FPC_X + EPD_FPC_T, fy0, fy1, fz_in, fz_low))                 # 壁ぎわを下へ
+           .union(box(EPD_FPC_X, J6["x0"], fy0, fy1, fz_in - EPD_FPC_T, fz_in)))                  # J6 の口へ
 parts = {
     "mainboard": mainboard,
     "xiao": box(xx0, XIAO_X1, XIAO_CY - XIAO["w"] / 2, XIAO_CY + XIAO["w"] / 2, MB_TOP, MB_TOP + XIAO["h"])
@@ -281,7 +273,7 @@ parts = {
     # FPC ケーブル: J9 の口から基板の上を寝かせてモジュールの裏のコネクタへ。付属の 60 mm は長いので 2 回折って重ねる（見た目は 1 枚）
     "uwb_fpc": box(J9["x0"], J9["x1"], J9["y0"], J9["y1"], MB_TOP, MB_TOP + J9["h"])
                .union(box(J9["x1"], UWB_X0 + 0.4, fpc_y[0], fpc_y[1], MB_TOP + 0.6, MB_TOP + 0.9)),
-    "oled_socket": box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - hdr_h, DISP_Y + hdr_h, MB_TOP, MB_TOP + J6_H),
+    "epd_conn": box(J6["x0"], J6["x1"], J6["y0"], J6["y1"], MB_TOP, MB_TOP + J6["h"]),
     "batt_conn": box(J3["x"] - J3["l"] / 2, J3["x"] + J3["l"] / 2, J3["y"] - J3["w"] / 2, J3["y"] + J3["w"] / 2, MB_TOP, MB_TOP + J3["h"]),
     "switch": box(SW_X - SW_BODY[0] / 2, SW_X + SW_BODY[0] / 2, SW_Y1, SW_Y1 + SW_BODY[1], SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
               .union(box(SW_X - SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_X + SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_Y1 - SW_ACT[1], SW_Y1 + 0.01,
@@ -298,19 +290,16 @@ parts = {
     "sens_pins": cq.Workplane("XY").pushPoints([(SENS_C[0] + (i - 3) * 2.54, SENS_ROW_Y) for i in range(7)])
                  .rect(0.5, 0.5).extrude(MB_Z0 - 0.5 - SENS_ZB).translate((0, 0, SENS_ZB)),
     "lra": cq.Workplane("XY").workplane(offset=LRA_FLOOR).center(*LRA_C).circle(LRA_D / 2).extrude(LRA_H),
-    "disp_board": box(-dx, dx, dy0, dy1, DISP_PCB_BOT, INNER_TOP_Z)                       # 変換基板（青）とピンヘッダ
-                  .union(box(hdr_x + 2.0, dx - 1.6, dy0 + 1.6, dy1 - 1.6, DISP_PCB_BOT - DISP_BACK, DISP_PCB_BOT))
-                  .union(box(hdr_x - 1.25, hdr_x + 1.25, DISP_Y - hdr_h, DISP_Y + hdr_h, DISP_PCB_BOT - DISP_HDR, DISP_PCB_BOT)),
-    "display": box(g_cx - DISP_GLASS[0] / 2, g_cx + DISP_GLASS[0] / 2, g_cy - DISP_GLASS[1] / 2, g_cy + DISP_GLASS[1] / 2,
-                   INNER_TOP_Z, g_top - 0.01),                                                # 液晶 AQM0802A
+    "display": box(EPD_X0, EPD_X0 + EPD[0], EPD_CY - EPD[1] / 2, EPD_CY + EPD[1] / 2, EPD_Z0, EPD_TOP - 0.01),
+    "epd_fpc": epd_fpc,
 }
-printed = {"shell_top": top, "shell_bottom": bottom, "disp_holder": disp_holder}
+printed = {"shell_top": top, "shell_bottom": bottom}
 
 # ============================================================
 # v2: リップに加えてスナップの爪（ガチャガチャのカプセルのように「カチッ」とはまる）
 # 下シェルのリップの一部を切り離して、上へ伸びる薄い腕（片持ちばり）にする。腕の先の外側に出っ張り（爪）があり、
 # 上シェルの内壁の浅いくぼみに落ちる。爪の下の面は 55° くらいの斜面なので、強く引けば外せる（はずし穴は要らない）。
-# 腕は ±Y の長い壁に 2 本ずつ（-Y はスイッチ、+Y は押さえ枠の耳をよける位置）
+# 腕は ±Y の長い壁に 2 本ずつ（-Y はスイッチをよける位置）
 # ============================================================
 SNAP_X = (-2.5, 9.5)                       # 腕の中心の x（±Y の壁それぞれに）
 SNAP_W, SNAP_T = 5.0, 0.9                  # 腕の幅・厚み
@@ -433,7 +422,7 @@ def check():
             if v > 0.01:
                 ok = False
                 print(f"  NG  {pn} x {sn}: {v:.2f}")
-    for a_, b_ in (("shell_top_v2", "shell_bottom_v2"), ("shell_top_v2", "disp_holder"), ("shell_bottom_v2", "disp_holder")):
+    for a_, b_ in (("shell_top_v2", "shell_bottom_v2"),):
         v = vol({**printed, **printed_v2}[a_], {**printed, **printed_v2}[b_])
         if v > 0.01:
             ok = False
@@ -459,7 +448,9 @@ def check():
                 print(f"  NG  {en} x {sn}: {v:.2f}")
     d = lambda a, b: a.val().distance(b.val())
     print(f"  chip face z = {CHIP_FACE:.2f}（台座の面 {-PAD_H:.2f}）")
-    print(f"  gap xiao - display: {d(parts['xiao'], parts['disp_board']):.2f} mm")
+    print(f"  gap xiao - display: {d(parts['xiao'], parts['display']):.2f} mm")
+    print(f"  gap epd_fpc - shells: top {d(parts['epd_fpc'], top):.2f} / bottom {d(parts['epd_fpc'], bottom):.2f} mm")
+    print(f"  window rim over panel: {H - EPD_TOP:.2f} mm, AA centre x = {EPD_AA_CX:.2f}")
     print(f"  gap uwb_antenna - lra: {d(parts['uwb_antenna'], parts['lra']):.2f} mm")
     print(f"  gap uwb_antenna - xiao: {d(parts['uwb_antenna'], parts['xiao']):.2f} mm")
     print(f"  gap battery(5mm) - mainboard: {MB_Z0 - (FLOOR + 5.0):.2f} mm")
@@ -469,12 +460,12 @@ def check():
     return ok
 
 
-COLORS = {"shell_top": (0.77, 0.78, 0.80), "shell_bottom": (0.60, 0.62, 0.65), "disp_holder": (0.70, 0.71, 0.76),
+COLORS = {"shell_top": (0.77, 0.78, 0.80), "shell_bottom": (0.60, 0.62, 0.65), "epd_fpc": (0.85, 0.55, 0.20),
           "mainboard": (0.12, 0.42, 0.26), "xiao": (0.18, 0.37, 0.72), "uwb": (0.72, 0.74, 0.78), "uwb_antenna": (0.90, 0.35, 0.30),
           "uwb_fpc": (0.85, 0.55, 0.20),
-          "oled_socket": (0.12, 0.12, 0.12), "batt_conn": (0.95, 0.95, 0.92), "switch": (0.20, 0.20, 0.22),
+          "epd_conn": (0.12, 0.12, 0.12), "batt_conn": (0.95, 0.95, 0.92), "switch": (0.20, 0.20, 0.22),
           "battery": (0.80, 0.80, 0.82), "foam": (0.96, 0.88, 0.45), "sensor": (0.45, 0.20, 0.55),
-          "lra": (0.85, 0.65, 0.15), "sens_socket": (0.12, 0.12, 0.12), "sens_pins": (0.86, 0.70, 0.30), "display": (0.62, 0.70, 0.45), "disp_board": (0.15, 0.35, 0.75),
+          "lra": (0.85, 0.65, 0.15), "sens_socket": (0.12, 0.12, 0.12), "sens_pins": (0.86, 0.70, 0.30), "display": (0.90, 0.90, 0.87),
           "band": (0.22, 0.27, 0.36), "shell_top_v2": (0.77, 0.78, 0.80), "shell_bottom_v2": (0.60, 0.62, 0.65)}
 
 if __name__ == "__main__":

@@ -1,0 +1,15 @@
+Comment,Designator,Footprint,LCSC Part #,Qty,検索のヒント
+100n,"C4,C6",C_0603_1608Metric,,2,0603 100nF 50V X7R（Basic）
+10u,C5,C_0805_2012Metric,,1,0805 10µF 25V X5R（Basic）
+4.7u,"C10,C12",C_0805_2012Metric,,2,0805 4.7µF 25V X5R（Basic）
+1u,"C11,C13,C14,C15,C16,C17,C18,C19",C_0603_1608Metric,,8,0603 1µF 25V X5R（Basic）
+MBR0530,"D1,D2,D3",D_SOD-123,,3,MBR0530（SOD-123 ショットキー 30V 0.5A）
+EPD_FPC_24P,J6,Jushuo_AFC07-S24FCA-00_1x24-1MP_P0.50_Horizontal,,1,JUSHUO AFC07-S24FCA-00（0.5 mm 24P FPC、Extended）。接点の向き（上接点か下接点か）を要確認
+Stamp_UWB_F,J9,Hirose_FH12-12S-0.5SH_1x12-1MP_P0.50mm_Horizontal,,1,Hirose FH12-12S-0.5SH(55)（0.5 mm 12P FPC）。在庫がなければ同じ寸法の互換品
+47u,L1,L_Changjiang_FNR3015S,,1,3×3 mm シールド付きパワーインダクタ 47µH・300 mA 以上（FNR3015S470MT など。Extended）
+Si1308EDL,Q1,SOT-323_SC-70,,1,Vishay Si1308EDL-T1-GE3（SOT-323、Extended）
+4.7k,"R1,R2",R_0603_1608Metric,,2,0603 4.7kΩ ±1%（Basic）
+10k,"R3,R6,R7",R_0603_1608Metric,,3,0603 10kΩ ±1%（Basic）
+220k,"R4,R5",R_0603_1608Metric,,2,0603 220kΩ ±1%（Basic）
+1M,R8,R_0603_1608Metric,,1,0603 1MΩ ±1%（Basic）
+2.2,R9,R_0603_1608Metric,,1,0603 2.2Ω ±1%（Basic にあれば）

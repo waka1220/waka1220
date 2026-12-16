@@ -242,16 +242,16 @@ def uwb_board():
 # ------------------------------------------------------------------
 # 腕時計型（cad/watch.py と同じ座標: X = バンドの方向、USB-C は +X の端面、Y = 腕に沿う方向）
 W_HX, W_HY, W_R = 17.7, 20.7, 2.2            # 基板の外形: ケースの内側 36×42（角 R2.5）より 0.3 小さく
-W_POSTS = [(-7.6, 1.5), (13.0, 1.2)]          # 下シェルの支柱に M2×5 で留める。+X 側（UWB アンテナのそば）は樹脂ねじ
+W_POSTS = [(-4.4, 1.8), (13.0, 1.2)]          # 下シェルの支柱に M2×5 で留める。+X 側（UWB アンテナのそば）は樹脂ねじ
 W_XIAO = (7.4, -10.1)                         # XIAO の中心（USB-C を +X へ）
 W_UWB = (6.07, 17.6, 6.99, 19.01)             # M5Stamp UWB F の外形 (x0, x1, y0, y1)。基板の上に両面テープで寝かせ、アンテナの辺を +X へ
 W_UWB_ANT = 3.7                               # モジュールのアンテナ部（+X の辺から 3.7 mm）。この下は基板なし
-W_J9 = (-14.6, 12.3)                          # UWB 用 FPC コネクタ（0.5 mm 12P）。口を +X（モジュール側）へ向ける
+W_J9 = (-7.5, 12.3)                           # UWB 用 FPC コネクタ（0.5 mm 12P）。口を +X（モジュール側）へ向ける
 W_SW = (-11.0, -18.55)                         # 電源スイッチ（上面）。レバーを +Y の側面へ
-W_J6 = (-11.6, 0.0)                           # LCD 用 SMD ソケット 1×5（LCD 基板のピン列の真下、Y に並ぶ）。要実測
+W_J6 = (-17.0, 0.0)                           # 電子ペーパーの FPC コネクタ（0.5 mm 24P）の口の x と中心の y。口を -X の壁へ向ける
 W_J1 = (-13.32, 19.1)                         # センサー用の丸ピン IC ソケット（裏）の 1 ピン目。+X へ 7 本並ぶ
-W_BAT = (-13.8, -10.6)                        # 電池の線のパッド
-W_WIRE_NOTCH = (-15.5, -12.6, -8.6)           # 電池の線を通す切り欠き（x, y0, y1）。-X の辺
+W_BAT = (-13.8, -12.1)                        # 電池の線のパッド
+W_WIRE_NOTCH = (-15.5, -14.1, -10.1)          # 電池の線を通す切り欠き（x, y0, y1）。-X の辺
 W_U2 = (1.2, 8.5)                             # DRV2605L（裏）。LRA のすぐ横、センサーの上
 W_LRA_PADS = (6.0, 13.0)                      # J5（裏）。LRA（中心 10.9, 12.2、φ10）のふち
 
@@ -283,20 +283,34 @@ def watch_board():
         bd.hole(f"H{i + 1}", x, y)
 
     bd.fp("pebble", "XIAO_ESP32C3_SMD", "U1", "XIAO_ESP32C3", *W_XIAO, 180, libdir=mylib)
-    bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x05_P2.54mm_Vertical_SMD_Pin1Left", "J6", "LCD_socket", *W_J6, 0)
+    # 電子ペーパーの FPC コネクタ。フットプリントの口（ローカル y = +3.65）を -X へ向ける
+    bd.fp("Connector_FFC-FPC", "Jushuo_AFC07-S24FCA-00_1x24-1MP_P0.50_Horizontal", "J6", "EPD_FPC_24P",
+          W_J6[0] + 3.65, W_J6[1], -90)
     bd.fp("Connector_FFC-FPC", "Hirose_FH12-12S-0.5SH_1x12-1MP_P0.50mm_Horizontal", "J9", "Stamp_UWB_F", *W_J9, 90)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x07_P2.54mm_Vertical", "J1", "MAX30102_socket", *W_J1, 90, back=True)
     bd.fp("Button_Switch_SMD", "SW_SPDT_PCM12", "SW1", "C&K_PCM12", *W_SW, 0)            # レバーを -Y の側面へ
     bd.fp("pebble", "BAT_Pads_SMD", "J3", "LiPo", *W_BAT, libdir=mylib)
-    # 抵抗・コンデンサ（上面）
-    for i, ref in enumerate(["R1", "R2", "R3"]):
-        bd.fp("Resistor_SMD", "R_0603_1608Metric", ref, "4.7k", -7.2 + 1.55 * i, 8.5, 90)   # J9 の固定パッドをよける
-    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R4", "220k", -10.0, -13.0, 90)
-    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R5", "220k", -8.4, -13.0, 90)
-    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C4", "100n", -6.8, -13.0, 90)
-    bd.fp("Resistor_SMD", "R_0603_1608Metric", "R6", "10k", -8.75, 8.5, 90)            # UWB_CS プルアップ
-    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C5", "10u", -2.3, 8.5, 90)           # 3V3（ケーブルの通り道の外。+Y の辺は J1 の穴があるので置かない）
-    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C6", "100n", -0.5, 8.5, 90)
+    R, C, C8 = ("Resistor_SMD", "R_0603_1608Metric"), ("Capacitor_SMD", "C_0603_1608Metric"), ("Capacitor_SMD", "C_0805_2012Metric")
+    # プルアップと UWB の 3V3（上面、XIAO の上の列）
+    for i, (ref, val, lib) in enumerate([("R1", "4.7k", R), ("R2", "4.7k", R), ("R3", "10k", R), ("R6", "10k", R),
+                                         ("R7", "10k", R), ("C5", "10u", C8), ("C6", "100n", C)]):
+        bd.fp(*lib, ref, val, -0.8 + 1.55 * i + (0.2 if i >= 5 else 0) + (0.2 if i >= 6 else 0), 4.5, 90)
+    bd.fp(*R, "R4", "220k", -10.0, -13.3, 90)
+    bd.fp(*R, "R5", "220k", -8.4, -13.3, 90)
+    bd.fp(*C, "C4", "100n", -6.8, -13.3, 90)
+    # 電子ペーパーの昇圧回路（J6 の右、ねじ H1 の左）
+    bd.fp("Inductor_SMD", "L_Changjiang_FNR3015S", "L1", "47u", -8.8, 4.4, 0)
+    bd.fp("Package_TO_SOT_SMD", "SOT-323_SC-70", "Q1", "Si1308EDL", -9.0, 0.6, 90)
+    bd.fp(*R, "R8", "1M", -9.85, -2.9, 90)
+    bd.fp(*R, "R9", "2.2", -8.3, -2.9, 90)
+    bd.fp(*C8, "C12", "4.7u", -6.3, -2.9, 90)
+    bd.fp(*C8, "C10", "4.7u", 0.4, 1.2, 0)            # 3V3 の入力（XIAO と抵抗の列の間）
+    for i, ref in enumerate(["D1", "D2", "D3"]):
+        bd.fp("Diode_SMD", "D_SOD-123", ref, "MBR0530", -7.6, -5.85 - 2.3 * i, 0)
+    # 電子ペーパーの各電圧のコンデンサ（J6 の +Y 側、もとの J9 の場所）
+    for i, ref in enumerate(["C11", "C13", "C14", "C15", "C16", "C17", "C18", "C19"]):
+        bd.fp(*C, ref, "1u", -15.95 + 1.55 * (i % 4), 11.0 + 4.0 * (i // 4), 90)
+    bd.fp("TestPoint", "TestPoint_Pad_D1.0mm", "TP1", "EPD_BUSY", -12.0, 17.6)
     # ハプティクドライバと LRA のパッド（裏）
     bd.fp("Package_SO", "VSSOP-10_3x3mm_P0.5mm", "U2", "DRV2605L", *W_U2, back=True)
     bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C7", "1u", W_U2[0], W_U2[1] + 3.4, 0, back=True)
@@ -307,7 +321,7 @@ def watch_board():
     bd.text("Heartbeat v1", -7.4, -7.8, 0.8)
     bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90)
     bd.text("SENSOR", W_J1[0] + 7.62, W_J1[1] - 2.3, 0.8, layer=pcbnew.B_SilkS)
-    bd.text("LCD", W_J6[0] + 3.7, W_J6[1], 0.8, 90)
+    bd.text("EPD", W_J6[0] + 3.0, W_J6[1] + 10.4, 0.8)
     bd.text("UWB", W_J9[0] + 1.0, W_J9[1] - 6.0, 0.8)
     bd.rect(W_UWB[0], W_UWB[1], W_UWB[2], W_UWB[3], layer=pcbnew.Dwgs_User)   # M5Stamp UWB F の置き場所
     bd.text("HAPTIC", W_U2[0] - 1.0, W_U2[1] - 5.8, 0.8, layer=pcbnew.B_SilkS)

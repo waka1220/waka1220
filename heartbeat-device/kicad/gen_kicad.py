@@ -534,20 +534,20 @@ def build_watch():
 
     # ---- U1 XIAO（USB-C をケースの端面へ）
     s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_SMD", ref_at=(0, -11.43), val_at=(0, 16.51))
-    u1 = {"1": "NC", "2": "VBAT_SENSE", "3": "PPG_INT", "4": "UWB_CS", "5": "SDA", "6": "SCL", "7": "NC",
+    u1 = {"1": "EPD_CS", "2": "VBAT_SENSE", "3": "EPD_RST", "4": "UWB_CS", "5": "SDA", "6": "SCL", "7": "EPD_DC",
           "8": "UWB_IRQ", "9": "UWB_SCK", "10": "UWB_MISO", "11": "UWB_MOSI", "12": "+3V3", "13": "GND", "14": "NC",
           "15": "VBAT_SW", "16": "GND"}
     for n, net in u1.items():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
-    s.text("U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI to the UWB module (J9):\nR6 pulls UWB_CS high so D9 stays high at boot\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known", 48.26, 93.98)
+    s.text("U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI shared by the UWB module (J9) and the e-paper (J6, write-only):\nR6 pulls UWB_CS high so D9 stays high at boot, R7 pulls EPD_CS (D0 = GPIO2) high\nD6 = EPD_DC (also U0TXD: boot log only toggles DC while EPD_CS is high)\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known", 48.26, 93.98)
 
     # ---- J1 MAX30102 module: low-profile round-pin socket on the board's back, the sensor's pins plug in from below
     s.place("Connector_Generic:Conn_01x07", "J1", "MAX30102_socket", 142.24, 55.88,
             fp="Connector_PinSocket_2.54mm:PinSocket_1x07_P2.54mm_Vertical")
-    j1 = {"1": "+3V3", "2": "SCL", "3": "SDA", "4": "PPG_INT", "5": "NC", "6": "NC", "7": "GND"}
+    j1 = {"1": "+3V3", "2": "SCL", "3": "SDA", "4": "NC", "5": "NC", "6": "NC", "7": "GND"}
     for n, net in j1.items():
         s.connect("J1", n, net, stub=10.16 if n == "1" else 5.08)
-    s.text("J1: single-row round-pin IC socket (~3 mm tall) on the board's BACK.\nModule pins VIN SCL SDA INT IRD RD GND (IRD / RD unused).\nThe sensor (face down on the case back) gets bare pins pointing up\nthat plug into J1. Module is flipped: check pin 1 end!\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1-R3 pull SDA/SCL/INT up to 3.3V", 128.27, 76.2)
+    s.text("J1: single-row round-pin IC socket (~3 mm tall) on the board's BACK.\nModule pins VIN SCL SDA INT IRD RD GND (IRD / RD unused).\nThe sensor (face down on the case back) gets bare pins pointing up\nthat plug into J1. Module is flipped: check pin 1 end!\nRemove the module's 3x 4.7k (472) pull-ups to 1.8V;\nR1/R2 pull SDA/SCL up to 3.3V.\nINT is not wired (no free GPIO): firmware polls the FIFO", 128.27, 76.2)
 
     # ---- U2 DRV2605L (board back, above the LRA) + J5 LRA pads (back)
     s.place("Driver_Haptic:DRV2605LDGS", "U2", "DRV2605L", 152.4, 116.84, fp="Package_SO:VSSOP-10_3x3mm_P0.5mm",
@@ -581,13 +581,59 @@ def build_watch():
            "C7 = REG bypass, C8/C9 = VDD bypass, all close to U2 (back).\nJ5 = two pads on the BACK next to the LRA:\n"
            "solder the LRA VG1040003D leads there (polarity free).\nRun auto-calibration once: LRA mode, 2.5 Vrms, 170 Hz", 127.0, 163.83)
 
-    # ---- J6 I2C character LCD (Switch Science SSCI-014052: AQM0802A 8x2, ST7032, 0x3E): low-profile SMD socket
-    s.place("Connector_Generic:Conn_01x05", "J6", "LCD_socket", 205.74, 55.88,
-            fp="Connector_PinSocket_2.54mm:PinSocket_1x05_P2.54mm_Vertical_SMD_Pin1Left")
-    j6 = {"1": "NC", "2": "+3V3", "3": "GND", "4": "SDA", "5": "SCL"}   # LCD board pins XRST VDD GND SDA SCL
+    # ---- J6 e-paper GDEY0154D67 (1.54in 200x200, SSD1681): 0.5 mm 24P FPC + Good Display reference driver
+    s.place("Connector_Generic:Conn_01x24", "J6", "EPD_GDEY0154D67", 381.0, 226.06,
+            fp="Connector_FFC-FPC:Jushuo_AFC07-S24FCA-00_1x24-1MP_P0.50_Horizontal")
+    j6 = {"1": "NC", "2": "EPD_GDR", "3": "EPD_RESE", "4": "NC", "5": "EPD_VSH2", "6": "NC", "7": "NC", "8": "GND",
+          "9": "EPD_BUSY", "10": "EPD_RST", "11": "EPD_DC", "12": "EPD_CS", "13": "UWB_SCK", "14": "UWB_MOSI",
+          "15": "+3V3", "16": "+3V3", "17": "GND", "18": "EPD_VDD", "19": "NC", "20": "EPD_VSH1", "21": "EPD_PREVGH",
+          "22": "EPD_VSL", "23": "EPD_PREVGL", "24": "EPD_VCOM"}
     for n, net in j6.items():
-        s.connect("J6", n, net, stub=10.16 if n == "2" else 5.08)
-    s.text("J6: low-profile (5 mm) SMD 1x5 socket right under the LCD board's\npin row (XRST VDD GND SDA SCL). XRST unused (SJ2 left closed).\nThe LCD board already has I2C pull-ups: R1/R2 can be left off.\nST7032 is 0x3E (no clash with 0x57 / 0x5A)", 200.66, 83.82)
+        if n == "16":   # VCI joins VDDIO's stub: one +3V3 symbol for both
+            x1, y1, dx1, _ = s.pin_pos("J6", "15")
+            x2, y2, _, _ = s.pin_pos("J6", "16")
+            ex = x1 + dx1 * 12.7
+            s.wire(x2, y2, ex, y2); s.wire(ex, y2, ex, y1); s.junction(ex, y1); continue
+        s.connect("J6", n, net, stub=12.7 if n == "15" else 5.08)
+    # boost: L1 / Q1 / R8 / R9 make VGH, and through the C12 charge pump VGL, from 3.3 V
+    s.place("Device:L", "L1", "47u", 228.6, 195.58, fp="Inductor_SMD:L_Changjiang_FNR3015S")
+    s.connect("L1", "1", "+3V3", stub=5.08)
+    s.connect("L1", "2", "EPD_SW", stub=5.08)
+    s.place("Device:Q_NMOS_GSD", "Q1", "Si1308EDL", 228.6, 233.68, fp="Package_TO_SOT_SMD:SOT-323_SC-70",
+            ref_at=(7.62, -1.27), val_at=(7.62, 1.27))
+    s.connect("Q1", "1", "EPD_GDR", stub=5.08)
+    s.connect("Q1", "2", "EPD_RESE", stub=5.08)
+    s.connect("Q1", "3", "EPD_SW", stub=5.08)
+    for ref, val, x, n1, n2 in (("R8", "1M", 220.98, "EPD_GDR", "GND"), ("R9", "2.2", 236.22, "EPD_RESE", "GND")):
+        s.place("Device:R", ref, val, x, 259.08, fp=FP_R)
+        s.connect(ref, "1", n1, stub=5.08)
+        s.connect(ref, "2", n2, stub=5.08)
+    for ref, y, k, a_ in (("D3", 205.74, "EPD_PREVGH", "EPD_SW"), ("D2", 228.6, "GND", "EPD_PUMP"),
+                          ("D1", 251.46, "EPD_PUMP", "EPD_PREVGL")):
+        s.place("Device:D_Schottky", ref, "MBR0530", 256.54, y, fp="Diode_SMD:D_SOD-123")
+        s.connect(ref, "1", k, stub=5.08)
+        s.connect(ref, "2", a_, stub=5.08)
+    caps = [("C10", "4.7u", "+3V3", "GND"), ("C12", "4.7u", "EPD_SW", "EPD_PUMP"), ("C11", "1u", "EPD_PREVGH", "GND"),
+            ("C13", "1u", "EPD_VSH2", "GND"), ("C14", "1u", "+3V3", "GND"), ("C15", "1u", "EPD_VDD", "GND"),
+            ("C16", "1u", "EPD_VSH1", "GND"), ("C17", "1u", "EPD_VSL", "GND"), ("C18", "1u", "EPD_PREVGL", "GND"),
+            ("C19", "1u", "EPD_VCOM", "GND")]
+    for i, (ref, val, n1, n2) in enumerate(caps):
+        x, y = 284.48 + (i % 5) * 12.7, 205.74 + (i // 5) * 45.72
+        s.place("Device:C", ref, val, x, y, fp="Capacitor_SMD:C_0805_2012Metric" if val == "4.7u" else FP_C)
+        s.connect(ref, "1", n1, stub=5.08)
+        s.connect(ref, "2", n2, stub=5.08)
+    s.place("Device:R", "R7", "10k", 200.66, 208.28, fp=FP_R)
+    s.connect("R7", "1", "+3V3", stub=5.08)
+    s.connect("R7", "2", "EPD_CS", stub=5.08)
+    s.place("Connector:TestPoint", "TP1", "EPD_BUSY", 200.66, 233.68, fp="TestPoint:TestPoint_Pad_D1.0mm")
+    s.connect("TP1", "1", "EPD_BUSY", stub=5.08)
+    s.text("J6: e-paper GDEY0154D67 (Good Display; Seeed 104990843 is the same panel), 0.5 mm 24P FPC.\n"
+           "L1 Q1 R8 R9 D1-D3 C10-C19 = Good Display reference circuit (datasheet sec. 13). Caps 25 V.\n"
+           "BS1 = GND: 4-wire SPI, write only (SCK = D8, SDI = D10, shared with the UWB module).\n"
+           "BUSY goes to TP1 only (no free GPIO): firmware waits fixed times (GxEPD2 with BUSY = -1).\n"
+           "R3 pulls EPD_RST (D2) high, R7 pulls EPD_CS (D0) high.\n"
+           "The FPC folds 180 deg under the panel at the -X end and drops into J6:\n"
+           "check the contact side against the connector before ordering", 195.58, 177.8)
 
     # ---- J9 FPC connector for the M5Stamp UWB F (QM33120W) module, 0.5 mm 12P
     s.place("Connector_Generic:Conn_01x12", "J9", "Stamp_UWB_F", 299.72, 78.74,
@@ -616,10 +662,10 @@ def build_watch():
     s.connect("C6", "2", "GND")
     s.text("R6: CS pull-up (keeps XIAO D9/MISO quiet at boot)\nC5/C6: next to J9 (module wants < 12 mVpp ripple)", 345.44, 147.32)
 
-    # ---- I2C / INT pull-ups
-    for i, (ref, net) in enumerate([("R1", "SDA"), ("R2", "SCL"), ("R3", "PPG_INT")]):
+    # ---- I2C pull-ups + EPD reset pull-up
+    for i, (ref, net, val) in enumerate([("R1", "SDA", "4.7k"), ("R2", "SCL", "4.7k"), ("R3", "EPD_RST", "10k")]):
         x = 40.64 + i * 10.16
-        s.place("Device:R", ref, "4.7k", x, 111.76, fp=FP_R)
+        s.place("Device:R", ref, val, x, 111.76, fp=FP_R)
         s.connect(ref, "1", "+3V3")
         s.connect(ref, "2", net)
 
@@ -660,7 +706,7 @@ def write_watch():
     d.mkdir(exist_ok=True)
     sch = build_watch()
     sch.save(d / "watch.kicad_sch", "Heartbeat Pebble v1 (watch)",
-             "XIAO ESP32C3 + Stamp UWB F (FPC) + DRV2605L + LCD socket + MAX30102", paper="A3", rev="v1")
+             "XIAO ESP32C3 + Stamp UWB F (FPC) + DRV2605L + 1.54in e-paper (FPC) + MAX30102", paper="A3", rev="v1")
     (d / "sym-lib-table").write_text(
         '(sym_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/../pebble.kicad_sym")(options "")(descr "Heartbeat pebble custom symbols"))\n)\n')
     (d / "fp-lib-table").write_text(
