@@ -95,22 +95,6 @@
   [
    -17.7,
    18.5
-  ],
-  [
-   -17.7,
-   -10.1
-  ],
-  [
-   -15.5,
-   -10.1
-  ],
-  [
-   -15.5,
-   -14.1
-  ],
-  [
-   -17.7,
-   -14.1
   ]
  ],
  "cutouts": [],
@@ -1241,31 +1225,31 @@
    "ref": "J3",
    "num": "1",
    "net": "VBAT_RAW",
-   "x": -13.8,
-   "y": -10.6,
+   "x": -16.2,
+   "y": -13.6,
    "w": 2.0,
    "h": 1.6,
-   "angle": 0.0,
+   "angle": -0.0,
    "shape": "rect",
    "drill": 0,
    "plated": true,
-   "front": true,
-   "back": false
+   "front": false,
+   "back": true
   },
   {
    "ref": "J3",
    "num": "2",
    "net": "GND",
-   "x": -13.8,
-   "y": -13.6,
+   "x": -16.2,
+   "y": -10.6,
    "w": 2.0,
    "h": 1.6,
-   "angle": 0.0,
+   "angle": -0.0,
    "shape": "rect",
    "drill": 0,
    "plated": true,
-   "front": true,
-   "back": false
+   "front": false,
+   "back": true
   },
   {
    "ref": "SW1",

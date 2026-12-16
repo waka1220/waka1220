@@ -49,7 +49,7 @@ END_WALL = OUT_X / 2 - IN_X / 2           # 両端の壁の厚み（溝 3.4 + �
 MB_Z0, MB_T = 6.8, 1.0
 MB_TOP = MB_Z0 + MB_T
 POSTS = [(-4.4, 1.8), (13.0, 1.2)]        # M2 ねじの支柱（電池の列とセンサーの列の間）。+X 側は UWB モジュールのそばなので樹脂ねじ
-WIRE_NOTCH = (-15.5, -14.1, -10.1)         # 電池の線を通す基板の切り欠き（x, y0, y1）と、そこだけ受けを切る
+WIRE_PATH = (-15.0, -15.0, -9.2)          # 電池の線の通り道（x, y0, y1）。基板は切らず、ここだけ受けを切る（線は裏のパッド J3 へ下からはんだ付け）
 ANT_NOTCH = (13.6, 6.69)                  # UWB アンテナの下の基板の切り欠き（ここから +X・+Y の角は基板なし。kicad/gen_pcb.py と同じ）
 POST_R, POST_PILOT, POST_PILOT_DEPTH = 1.6, 1.6, 4.5
 
@@ -85,7 +85,7 @@ UWB_Z0 = MB_TOP + UWB["conn"]             # モジュールの基板の下面（
 J9 = dict(x0=-8.75, x1=-3.05, y0=7.7, y1=16.9, h=2.0)    # UWB 用 FPC コネクタ（Hirose FH12、口は +X）
 FPC_W = 6.5                               # 0.5 mm 12P の FPC ケーブルの幅
 J6 = dict(x0=-17.05, x1=-12.55, y0=-8.85, y1=8.85, h=2.0)  # 電子ペーパー用 FPC コネクタ（JUSHUO AFC07 24P、口は -X）。高さは要確認
-J3 = dict(x=-13.8, y=-12.1, l=2.0, w=4.6, h=0.6)  # 電池の線のはんだ付けパッド（コネクタは使わない。はんだの盛りまで）
+J3 = dict(x=-16.2, y=-12.1, l=2.0, w=4.6, h=0.6)  # 電池の線のはんだ付けパッド（基板の裏。コネクタは使わない。下へ盛ったはんだまで）
 SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、-Y の壁ぎわ
 SW_ACT, SW_TRAVEL = (1.3, 1.55), 1.5
 SW_X = -11.0                              # 電源スイッチは -Y の側面（センサーのソケットと反対側）
@@ -235,7 +235,7 @@ for px, py in POSTS:
 ledge = (box(-IN_X / 2 - 0.5, -IN_X / 2 + 1.0, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z0 - 1.0, MB_Z0)
          .union(box(IN_X / 2 - 1.0, IN_X / 2 + 0.5, -IN_Y / 2 + 1, IN_Y / 2 - 1, MB_Z0 - 1.0, MB_Z0))
          .union(box(-IN_X / 2 + 1, IN_X / 2 - 1, IN_Y / 2 - 1.0, IN_Y / 2 + 0.5, MB_Z0 - 1.0, MB_Z0)))
-ledge = ledge.cut(box(-IN_X / 2 - 1, WIRE_NOTCH[0], WIRE_NOTCH[1], WIRE_NOTCH[2], 0, 20))   # 電池の線の通り道
+ledge = ledge.cut(box(-IN_X / 2 - 1, WIRE_PATH[0], WIRE_PATH[1], WIRE_PATH[2], 0, 20))   # 電池の線とはんだの通り道
 sens_x0, sens_x1 = SENS_C[0] - 3 * 2.54 - 1.27, SENS_C[0] + 3 * 2.54 + 1.27        # センサーのピン列とソケットの範囲
 ledge = ledge.cut(box(sens_x0 - 0.4, sens_x1 + 0.4, SENS_ROW_Y - 1.27 - 0.4, 50, 0, 20))            # ソケットの逃げ
 bottom = bottom.union(ledge)
@@ -249,7 +249,6 @@ uwb_conn = box(UWB_X0 + 0.4, UWB_X0 + 3.9, (UWB_Y0 + UWB_Y1) / 2 - 4.3, (UWB_Y0 
 fpc_y = ((UWB_Y0 + UWB_Y1) / 2 - FPC_W / 2, (UWB_Y0 + UWB_Y1) / 2 + FPC_W / 2)
 mainboard = (rrect(IN_X, IN_Y, IN_R, MB_Z0, MB_TOP, grow=-0.3)
              .cut(box(ANT_NOTCH[0], big, ANT_NOTCH[1], big, MB_Z0 - 1, MB_TOP + 1))   # アンテナの下は切り欠く（kicad/gen_pcb.py と同じ）
-             .cut(box(-big, WIRE_NOTCH[0], WIRE_NOTCH[1], WIRE_NOTCH[2], MB_Z0 - 1, MB_TOP + 1))   # 電池の線を通す
              .cut(cq.Workplane("XY").pushPoints(POSTS).circle(1.1).extrude(5).translate((0, 0, MB_Z0 - 1))))
 # 電子ペーパーの FPC: パネルの -X の辺から出て、すぐ下へ 180° 折り返してパネルの裏を +X へ戻り、
 # 壁ぎわで下へ曲がって基板の上で +X へ向きを変え、J6 の口へ入る（長さ 1.9 + 1.1 + 6.2 + 1.1 + 差し込み 3 ≒ 13.3 mm、パネルの FPC は 14.3 mm）
@@ -274,7 +273,7 @@ parts = {
     "uwb_fpc": box(J9["x0"], J9["x1"], J9["y0"], J9["y1"], MB_TOP, MB_TOP + J9["h"])
                .union(box(J9["x1"], UWB_X0 + 0.4, fpc_y[0], fpc_y[1], MB_TOP + 0.6, MB_TOP + 0.9)),
     "epd_conn": box(J6["x0"], J6["x1"], J6["y0"], J6["y1"], MB_TOP, MB_TOP + J6["h"]),
-    "batt_conn": box(J3["x"] - J3["l"] / 2, J3["x"] + J3["l"] / 2, J3["y"] - J3["w"] / 2, J3["y"] + J3["w"] / 2, MB_TOP, MB_TOP + J3["h"]),
+    "batt_conn": box(J3["x"] - J3["l"] / 2, J3["x"] + J3["l"] / 2, J3["y"] - J3["w"] / 2, J3["y"] + J3["w"] / 2, MB_Z0 - J3["h"], MB_Z0),
     "switch": box(SW_X - SW_BODY[0] / 2, SW_X + SW_BODY[0] / 2, SW_Y1, SW_Y1 + SW_BODY[1], SW_ZC - SW_BODY[2] / 2, SW_ZC + SW_BODY[2] / 2)
               .union(box(SW_X - SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_X + SW_ACT[0] / 2 - SW_TRAVEL / 2, SW_Y1 - SW_ACT[1], SW_Y1 + 0.01,
                          SW_ZC - 0.5, SW_ZC + 0.5)),

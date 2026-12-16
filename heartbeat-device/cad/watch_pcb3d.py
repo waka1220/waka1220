@@ -164,21 +164,21 @@ def build():
     s["screws"] = union(cq.Workplane("XY").workplane(offset=mt).center(x, y).circle(1.9).extrude(1.2) for x, y, _ in g["holes"])
 
     # --- 線
-    # 電池の 2 本: 電池の -X の端（保護回路のある端）から出て、上へ曲げて基板の切り欠きを通り、
-    # 上面に寝かせて J3 のパッドの上ではんだ付け。曲げは半径 1.2 mm 前後のゆるい曲げ
+    # 電池の 2 本: 電池の -X の端（保護回路のある端）から出て、電池と壁の間で上へ曲げ、
+    # 基板の裏の J3 のパッドの下に寝かせて、下からはんだ付け（基板は切らない）。曲げは半径 0.8 mm 前後
     bat_end = -w.BATT["l"] / 2
-    wx = w.WIRE_NOTCH[0] - 1.1                         # 切り欠き（x ≤ -15.5）の中を立ち上がる
+    wx = -w.IN_X / 2 + 0.9                             # 壁（x = -18）と電池の端（x = -15）の間を立ち上がる
     z_bat = w.FLOOR + w.BATT["h"] - 1.0                # 保護回路の高さ（電池の上寄り）から出る
-    z_lay = mt + CU + WIRE_R                           # 基板の上面・パッドに寝かせた高さ
+    z_lay = mb - CU - WIRE_R                           # 基板の裏・パッドの下に寝かせた高さ
     wires_bat, joints = [], []
     for n in ("1", "2"):
         p = pad[("J3", n)]
         yy = p["y"]
         tip = p["x"] + 0.6                             # 被覆をむいた先がパッドの中ほどまで
-        wires_bat.append(tube(rounded([(bat_end, yy, z_bat), (wx, yy, z_bat), (wx, yy, z_lay), (tip, yy, z_lay)], 1.2)))
-        # はんだの山（パッドの上で線を包む）
-        joints.append(cq.Workplane("XY").workplane(offset=mt + CU).center(p["x"] + 0.1, yy)
-                      .ellipse(0.95, 0.72).extrude(0.5).edges(">Z").fillet(0.3))
+        wires_bat.append(tube(rounded([(bat_end, yy, z_bat), (wx, yy, z_bat), (wx, yy, z_lay), (tip, yy, z_lay)], 0.8)))
+        # はんだの山（パッドの下で線を包む）
+        joints.append(cq.Workplane("XY").workplane(offset=mb - CU - 0.5).center(p["x"] - 0.1, yy)
+                      .ellipse(0.95, 0.72).extrude(0.5).edges("<Z").fillet(0.3))
     s["wire_red"], s["wire_black"] = wires_bat
     s["bat_joint"] = union(joints)
     # LRA の 2 本: LRA のふちから真上の J5（裏）へ

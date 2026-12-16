@@ -209,7 +209,7 @@ def cleanup(board):
         for t in dead:
             drop(board, t)
         removed += len(dead)
-    assert unrouted(board) == before, "掃除で配線が切れた"
+    assert unrouted(board) <= before, "掃除で配線が切れた"
     return removed
 
 

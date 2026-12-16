@@ -250,8 +250,7 @@ W_J9 = (-7.5, 12.3)                           # UWB 用 FPC コネクタ（0.5 m
 W_SW = (-11.0, -18.55)                         # 電源スイッチ（上面）。レバーを +Y の側面へ
 W_J6 = (-17.0, 0.0)                           # 電子ペーパーの FPC コネクタ（0.5 mm 24P）の口の x と中心の y。口を -X の壁へ向ける
 W_J1 = (-13.32, 19.1)                         # センサー用の丸ピン IC ソケット（裏）の 1 ピン目。+X へ 7 本並ぶ
-W_BAT = (-13.8, -12.1)                        # 電池の線のパッド
-W_WIRE_NOTCH = (-15.5, -14.1, -10.1)          # 電池の線を通す切り欠き（x, y0, y1）。-X の辺
+W_BAT = (-16.2, -12.1)                        # 電池の線のパッド（裏）。電池の -X の端（x = -15）と基板の辺の間。電池の上には出さない
 W_U2 = (1.2, 8.5)                             # DRV2605L（裏）。LRA のすぐ横、センサーの上
 W_LRA_PADS = (6.0, 13.0)                      # J5（裏）。LRA（中心 10.9, 12.2、φ10）のふち
 
@@ -273,11 +272,9 @@ def watch_board():
     notch_y = round(W_UWB[2] - 0.3, 2)
 
     X, Y, r = W_HX, W_HY, W_R
-    wx, wy0, wy1 = W_WIRE_NOTCH
     pts = arc(-X + r, -Y + r, r, 180, 270) + arc(X - r, -Y + r, r, 270, 360)
     pts += [(X, notch_y), (notch_x, notch_y), (notch_x, Y)]
     pts += arc(-X + r, Y - r, r, 90, 180)
-    pts += [(-X, wy1), (wx, wy1), (wx, wy0), (-X, wy0)]
     bd.poly(pts)
     for i, (x, y) in enumerate(W_POSTS):
         bd.hole(f"H{i + 1}", x, y)
@@ -289,7 +286,7 @@ def watch_board():
     bd.fp("Connector_FFC-FPC", "Hirose_FH12-12S-0.5SH_1x12-1MP_P0.50mm_Horizontal", "J9", "Stamp_UWB_F", *W_J9, 90)
     bd.fp("Connector_PinSocket_2.54mm", "PinSocket_1x07_P2.54mm_Vertical", "J1", "MAX30102_socket", *W_J1, 90, back=True)
     bd.fp("Button_Switch_SMD", "SW_SPDT_PCM12", "SW1", "C&K_PCM12", *W_SW, 0)            # レバーを -Y の側面へ
-    bd.fp("pebble", "BAT_Pads_SMD", "J3", "LiPo", *W_BAT, libdir=mylib)
+    bd.fp("pebble", "BAT_Pads_SMD", "J3", "LiPo", *W_BAT, 0, libdir=mylib, back=True)   # 電池の線を下から手ではんだ付け
     R, C, C8 = ("Resistor_SMD", "R_0603_1608Metric"), ("Capacitor_SMD", "C_0603_1608Metric"), ("Capacitor_SMD", "C_0805_2012Metric")
     # プルアップと UWB の 3V3（上面、XIAO の上の列）
     for i, (ref, val, lib) in enumerate([("R1", "4.7k", R), ("R2", "4.7k", R), ("R3", "10k", R), ("R6", "10k", R),
@@ -325,7 +322,7 @@ def watch_board():
     bd.fp("pebble", "LRA_Pads_SMD", "J5", "LRA", *W_LRA_PADS, 180, libdir=mylib, back=True)
 
     bd.text("Heartbeat v1", -7.0, -6.0, 0.8, layer=pcbnew.B_SilkS)
-    bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90)
+    bd.text("BAT", W_BAT[0] + 3.2, W_BAT[1], 0.8, 90, layer=pcbnew.B_SilkS)
     bd.text("SENSOR", W_J1[0] + 7.62, W_J1[1] - 2.3, 0.8, layer=pcbnew.B_SilkS)
     bd.text("EPD", W_J6[0] + 3.0, W_J6[1] + 10.4, 0.8)
     bd.text("UWB", W_J9[0] + 1.0, W_J9[1] - 6.0, 0.8)
