@@ -21,7 +21,7 @@ D3,3.40mm,34.75mm,Top,0
 J6,4.40mm,20.75mm,Top,270
 J9,10.25mm,33.05mm,Top,90
 L1,8.95mm,25.15mm,Top,0
-Q1,5.85mm,31.85mm,Top,90
+Q1,5.85mm,31.85mm,Top,270
 R1,16.95mm,25.25mm,Top,90
 R2,18.50mm,25.25mm,Top,90
 R3,20.05mm,25.25mm,Top,90
@@ -31,4 +31,4 @@ R6,21.60mm,25.25mm,Top,90
 R7,23.15mm,25.25mm,Top,90
 R8,3.20mm,31.65mm,Top,90
 R9,1.70mm,31.65mm,Top,90
-U2,2.10mm,8.05mm,Top,270
+U2,2.10mm,8.05mm,Top,180

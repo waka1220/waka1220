@@ -44,6 +44,21 @@ HINT = {   # (値, フットプリント) → 検索のヒント
 }
 
 
+# JLCPCB の部品の 0° の向きは、KiCad のフットプリントと種類によってずれる（JLCPCB のプレビューで確かめたもの）。
+# CPL の回転 = KiCad の回転 + この値
+JLC_ROT = {
+    "VSSOP-10": 270,     # U2: そのままだと足の列が 90° ずれていた
+    "SOT-323": 180,      # Q1: そのままだと向きが違っていた
+}
+
+
+def jlc_rot(fp, rot):
+    for k, d in JLC_ROT.items():
+        if k in fp:
+            return (rot + d) % 360
+    return rot
+
+
 def hint(val, fp):
     for (v, f), h in HINT.items():
         if v == val and f in fp:
@@ -118,7 +133,7 @@ def write(out, name, rows):
         w = csv.writer(fh)
         w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         for r in rows:
-            w.writerow([r["ref"], f"{r['x']:.2f}mm", f"{r['y']:.2f}mm", r["layer"], f"{r['rot']:.0f}"])
+            w.writerow([r["ref"], f"{r['x']:.2f}mm", f"{r['y']:.2f}mm", r["layer"], f"{jlc_rot(r['fp'], r['rot']):.0f}"])
     n_back = sum(r["layer"] == "Bottom" for r in rows)
     print(f"[{name}] parts {len(rows)} (bottom {n_back}) in {len(groups)} kinds")
     for (val, fp), refs in groups.items():
