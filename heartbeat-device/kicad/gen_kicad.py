@@ -204,10 +204,12 @@ def wire_pads_footprint_text(n=5, pitch=2.0):
 S3P_EDGE_Y = 8.17                      # ふちのパッドの列（中心）
 S3P_EDGE_SIZE = (0.95, 1.862)          # 幅 x 長さ
 # 裏の電池パッド（公式 32 = VBAT、2.5 x 1.1 mm、中心 (5.518, 0.994)）の下にスルーホールを開け、基板の裏からはんだを流し込む。
-# 穴はパッドの中の USB 側寄り（x = 6.35）: XIAO の下を通る UWB と電子ペーパーの線をよけるため。
+# 穴はパッドの中の USB 側寄り（x = 6.4）: XIAO の下を通る UWB と電子ペーパーの線をよけるため。
 # 裏の GND パッド（公式 33）は XIAO の中でふちの GND（13 番）とつながっているので、穴は開けない
 S3P_VBAT_PAD = (5.518, 0.994)
-XIAO_S3P_BAT = [("15", 6.35, 0.994)]   # 15 = BAT+（VBAT）
+XIAO_S3P_BAT = [("15", 6.4, 0.994)]    # 15 = BAT+（VBAT）
+# 穴の輪は表が φ1.0（まわりの線をよけるため小さい）。裏はこて先を当てられるよう 2.4 x 1.4 の楕円の SMD パッド（同じ番号）を重ねる
+S3P_BAT_BACK = (2.4, 1.4)
 # 公式の 15〜23（ふちの追加のパッド、D11〜D19）と 24〜31・34（裏のパッド）は使わないので、銅を置かず Dwgs.User に印だけ描く（Fab に描くと 3D の XIAO の箱が広がる）
 S3P_EXTRA_EDGE = [(-6.35, 8.655), (-3.81, 8.655), (-1.27, 8.655), (1.27, 8.655), (3.81, 8.655), (6.35, 8.655),
                   (6.35, -8.655), (3.81, -8.655), (1.27, -8.655)]
@@ -226,7 +228,8 @@ def xiao_s3p_smd_footprint_text():
     out = [f'  (pad "{n}" smd roundrect (at {x:.3f} {y:.3f}) (size {w} {l}) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25))'
            for n, x, y in pads]
     for n, x, y in XIAO_S3P_BAT:
-        out.append(f'  (pad "{n}" thru_hole circle (at {x:.3f} {y:.3f}) (size 0.95 0.95) (drill 0.6) (layers "*.Cu" "*.Mask"))')
+        out.append(f'  (pad "{n}" thru_hole circle (at {x:.3f} {y:.3f}) (size 1.0 1.0) (drill 0.7) (layers "*.Cu" "*.Mask"))')
+        out.append(f'  (pad "{n}" smd oval (at {x:.3f} {y:.3f}) (size {S3P_BAT_BACK[0]} {S3P_BAT_BACK[1]}) (layers "B.Cu" "B.Mask"))')
     fab = []
     for x, y in S3P_EXTRA_EDGE:
         fab.append(f'  (fp_rect (start {x - 0.475:.3f} {y - 0.616:.3f}) (end {x + 0.475:.3f} {y + 0.616:.3f}) (stroke (width 0.05) (type default)) (fill none) (layer "Dwgs.User"))')

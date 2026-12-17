@@ -121,7 +121,7 @@ def build():
                  .union(box(x1 - 7.5, x1 + w.USB_OVERHANG, u1["cy"] - 4.5, u1["cy"] + 4.5, mt + 1.0, mt + 1.0 + 3.2)))
     # XIAO の裏の VBAT にスルーホール（U1.15）から流したはんだ（裏側に 0.15 mm 盛り上がる）。裏の GND パッドには穴なし
     s["bat_solder"] = union(cq.Workplane("XY").workplane(offset=mb - 0.15).center(pad[("U1", n)]["x"], pad[("U1", n)]["y"])
-                            .circle(0.8).extrude(0.15) for n in ("15",) if ("U1", n) in pad)
+                            .ellipse(1.2, 0.7).extrude(0.15) for n in ("15",) if ("U1", n) in pad)   # 裏のパッド 2.4 x 1.4
 
     # UWB モジュール（M5Stamp UWB F）: 基板の上に寝かせてアンテナの辺を +X へ。KiCad では外形の線だけなので watch.py の形を使う
     s["dwm"] = w.parts["uwb"]

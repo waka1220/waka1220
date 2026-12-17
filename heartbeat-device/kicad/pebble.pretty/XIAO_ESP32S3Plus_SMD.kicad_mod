@@ -45,5 +45,6 @@
   (pad "10" smd roundrect (at 2.540 -8.170) (size 0.95 1.862) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25))
   (pad "9" smd roundrect (at 5.080 -8.170) (size 0.95 1.862) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25))
   (pad "8" smd roundrect (at 7.620 -8.170) (size 0.95 1.862) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25))
-  (pad "15" thru_hole circle (at 6.350 0.994) (size 0.95 0.95) (drill 0.6) (layers "*.Cu" "*.Mask"))
+  (pad "15" thru_hole circle (at 6.400 0.994) (size 1.0 1.0) (drill 0.7) (layers "*.Cu" "*.Mask"))
+  (pad "15" smd oval (at 6.400 0.994) (size 2.4 1.4) (layers "B.Cu" "B.Mask"))
 )
