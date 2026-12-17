@@ -251,7 +251,7 @@ W_SW = (-11.0, -18.55)                         # 電源スイッチ（上面）�
 W_J6 = (-17.0, 0.0)                           # 電子ペーパーの FPC コネクタ（0.5 mm 24P）の口の x と中心の y。口を -X の壁へ向ける
 W_J1 = (-13.32, 19.1)                         # センサー用の丸ピン IC ソケット（裏）の 1 ピン目。+X へ 7 本並ぶ
 W_BAT = (-16.2, -12.1)                        # 電池の線のパッド（裏）。電池の -X の端（x = -15）と基板の辺の間。電池の上には出さない
-W_U2 = (1.2, 8.5)                             # DRV2605L（裏）。LRA のすぐ横、センサーの上
+W_U2 = (-15.65, -12.7)                        # DRV2605L（上面、左下。J6 と SW1 の間）。JLCPCB の上面だけの実装で載せてもらう
 W_LRA_PADS = (6.0, 13.0)                      # J5（裏）。LRA（中心 10.9, 12.2、φ10）のふち
 
 
@@ -292,9 +292,9 @@ def watch_board():
     for i, (ref, val, lib) in enumerate([("R1", "4.7k", R), ("R2", "4.7k", R), ("R3", "10k", R), ("R6", "10k", R),
                                          ("R7", "10k", R), ("C5", "10u", C8), ("C6", "100n", C)]):
         bd.fp(*lib, ref, val, -0.8 + 1.55 * i + (0.2 if i >= 5 else 0) + (0.2 if i >= 6 else 0), 4.5, 90)
-    bd.fp(*R, "R4", "220k", -10.0, -13.3, 90)
-    bd.fp(*R, "R5", "220k", -8.4, -13.3, 90)
-    bd.fp(*C, "C4", "100n", -6.8, -13.3, 90)
+    bd.fp(*R, "R4", "220k", -9.1, -13.3, 90)
+    bd.fp(*R, "R5", "220k", -7.5, -13.3, 90)
+    bd.fp(*C, "C4", "100n", -5.9, -13.3, 90)
     # 電子ペーパーの昇圧回路。J6 の真ん中のピン（8〜17 番: 信号と 3V3）の前は配線のためにあけ、
     # 部品はつながるピンの近くに分ける: 上の端（2 番 GDR・3 番 RESE・5 番 VSH2）は J6 の +Y 側、
     # 下の端（18〜24 番）のコンデンサとチャージポンプ（D1, D2, C12）は J6 の右下
@@ -314,11 +314,11 @@ def watch_board():
     bd.fp("Diode_SMD", "D_SOD-123", "D2", "MBR0530", -8.2, -10.45, 0)
     bd.fp(*C8, "C12", "4.7u", -4.7, -9.1, 90)
     bd.fp("TestPoint", "TestPoint_Pad_D1.0mm", "TP1", "EPD_BUSY", -8.5, 0.0, back=True)   # 試験用のパッドだけなので裏へ
-    # ハプティクドライバと LRA のパッド（裏）
-    bd.fp("Package_SO", "VSSOP-10_3x3mm_P0.5mm", "U2", "DRV2605L", *W_U2, back=True)
-    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C7", "1u", W_U2[0], W_U2[1] + 3.4, 0, back=True)
-    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C8", "1u", W_U2[0], W_U2[1] - 3.4, 0, back=True)
-    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C9", "10u", W_U2[0] - 4.6, W_U2[1], 90, back=True)
+    # ハプティクドライバ（上面・左下。縦向き）と、その右に縦に並べたコンデンサ。LRA のパッド J5 は裏（LRA のすぐ横）
+    bd.fp("Package_SO", "VSSOP-10_3x3mm_P0.5mm", "U2", "DRV2605L", *W_U2, 270)   # 1 番（REG）を右上の C7 の側へ
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C7", "1u", -12.1, -10.3, 0)       # REG
+    bd.fp("Capacitor_SMD", "C_0603_1608Metric", "C8", "1u", -12.1, -12.0, 0)       # VDD
+    bd.fp("Capacitor_SMD", "C_0805_2012Metric", "C9", "10u", -11.85, -14.3, 0)     # VDD
     bd.fp("pebble", "LRA_Pads_SMD", "J5", "LRA", *W_LRA_PADS, 180, libdir=mylib, back=True)
 
     bd.text("Heartbeat v1", -7.0, -6.0, 0.8, layer=pcbnew.B_SilkS)
@@ -327,7 +327,6 @@ def watch_board():
     bd.text("EPD", W_J6[0] + 3.0, W_J6[1] + 10.4, 0.8)
     bd.text("UWB", W_J9[0] + 1.0, W_J9[1] - 6.0, 0.8)
     bd.rect(W_UWB[0], W_UWB[1], W_UWB[2], W_UWB[3], layer=pcbnew.Dwgs_User)   # M5Stamp UWB F の置き場所
-    bd.text("HAPTIC", W_U2[0] - 1.0, W_U2[1] - 5.8, 0.8, layer=pcbnew.B_SilkS)
     bd.rect(notch_x, X + 0.3, notch_y, Y, layer=pcbnew.Dwgs_User)          # UWB アンテナの下（基板なし）
     bd.save()
     g = bd.geometry()

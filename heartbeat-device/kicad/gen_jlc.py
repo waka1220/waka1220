@@ -2,18 +2,16 @@
 JLCPCB に注文するファイルを、腕時計型の基板（watch/watch.kicad_pcb）から作る
 
     python gen_jlc.py        # jlc/watch_gerber.zip（ガーバー + ドリル）
-                             # jlc/watch_bom_top.csv, jlc/watch_cpl_top.csv    … 上面だけ実装してもらう案
-                             # jlc/watch_bom_both.csv, jlc/watch_cpl_both.csv  … 裏の DRV2605L まわりも実装してもらう案
+                             # jlc/watch_bom_top.csv, jlc/watch_cpl_top.csv（上面だけ・Economic PCBA）
 
 ガーバーは JLCPCB の KiCad 向けの指定どおり（Protel の拡張子、シルクからレジストの穴を抜く、ドリルは Excellon・mm・
 PTH と NPTH を別ファイル）。座標の原点は基板の左下（ドリル・部品位置の原点にもそこを設定する）なので、
 CPL の座標とガーバーがそのまま合う。配線が終わっていない基板だと zip の名前に _UNROUTED を付けて警告する。
 
 方針: 上面の小さな SMD 部品だけを JLCPCB に載せてもらい、ほかは手ではんだ付けする。
-  手付け: XIAO（U1）、電源スイッチ（SW1）、裏の DRV2605L まわり（U2, C7–C9）、センサーのソケット（J1, 裏）、
-          電池・LRA の線（J3, J5 はパッドだけ）、テストパッド（TP1）
-もう 1 案（_both）: 裏の DRV2605L（U2）と C7–C9 も JLCPCB に載せてもらう（両面実装。裏の分の手間賃が上がる）。
-  足のピッチ 0.5 mm の U2 を手で付けずに済む。手付けは残りの部品だけになる。
+  DRV2605L（U2）と C7–C9 も上面（左下）にあるので JLCPCB に載せてもらう（足のピッチ 0.5 mm の U2 を手で付けずに済む）。
+  手付け: XIAO（U1）、電源スイッチ（SW1）、センサーのソケット（J1, 裏）、電池・LRA の線（J3, J5 は裏のパッドだけ）、
+          テストパッド（TP1）
 LCSC の部品番号はこの環境から確かめられないので空欄にしている。JLCPCB の画面で「検索のヒント」の値・大きさで選ぶ
 （Basic 部品を優先すると追加料金がかからない）。
 """
@@ -25,8 +23,7 @@ from pathlib import Path
 import pcbnew
 
 HERE = Path(__file__).parent
-HAND = {"U1", "SW1", "J1", "J3", "J5", "TP1", "U2", "C7", "C8", "C9"}
-BACK_JLC = {"U2", "C7", "C8", "C9"}       # _both の案で JLCPCB に載せてもらう裏の部品
+HAND = {"U1", "SW1", "J1", "J3", "J5", "TP1"}
 
 HINT = {   # (値, フットプリント) → 検索のヒント
     ("4.7k", "R_0603"): "0603 4.7kΩ ±1%（Basic）",
@@ -39,7 +36,7 @@ HINT = {   # (値, フットプリント) → 検索のヒント
     ("4.7u", "C_0805"): "0805 4.7µF 25V X5R（Basic）",
     ("10u", "C_0805"): "0805 10µF 25V X5R（Basic）",
     ("47u", "L_Changjiang"): "3×3 mm シールド付きパワーインダクタ 47µH・300 mA 以上（FNR3015S470MT など。Extended）",
-    ("DRV2605L", "VSSOP-10"): "TI DRV2605LDGSR（VSSOP-10、Extended）。裏面。1 番ピンの向きを JLCPCB のプレビューで確かめる",
+    ("DRV2605L", "VSSOP-10"): "TI DRV2605LDGSR（VSSOP-10、Extended）。1 番ピン（REG）は C7 の側。向きを JLCPCB のプレビューで確かめる",
     ("Si1308EDL", "SOT-323"): "Vishay Si1308EDL-T1-GE3（SOT-323、Extended）",
     ("MBR0530", "D_SOD-123"): "MBR0530（SOD-123 ショットキー 30V 0.5A）",
     ("EPD_FPC_24P", "Jushuo_AFC07"): "JUSHUO AFC07-S24FCA-00（0.5 mm 24P FPC、Extended）。接点の向き（上接点か下接点か）を要確認",
@@ -92,10 +89,10 @@ def main():
     rows = []
     for f in b.GetFootprints():
         ref = f.GetReference()
-        if ref.startswith("H") or (ref in HAND and ref not in BACK_JLC):
+        if ref.startswith("H") or ref in HAND:
             continue
         back = f.IsFlipped()
-        assert not back or ref in BACK_JLC, ref
+        assert not back, f"{ref} は裏。上面だけの実装では載らない"
         fp = f.GetFPID().GetLibItemName().wx_str()
         p = f.GetPosition()
         rows.append(dict(ref=ref, val=f.GetValue(), fp=fp, layer="Bottom" if back else "Top",
@@ -104,8 +101,7 @@ def main():
     out = HERE / "jlc"
     out.mkdir(exist_ok=True)
     gerbers(b, out)
-    write(out, "top", [r for r in rows if r["ref"] not in BACK_JLC])
-    write(out, "both", rows)
+    write(out, "top", rows)
 
 
 def write(out, name, rows):

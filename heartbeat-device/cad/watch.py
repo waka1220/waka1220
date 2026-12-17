@@ -85,6 +85,7 @@ UWB_Z0 = MB_TOP + UWB["conn"]             # モジュールの基板の下面（
 J9 = dict(x0=-8.75, x1=-3.05, y0=7.7, y1=16.9, h=2.0)    # UWB 用 FPC コネクタ（Hirose FH12、口は +X）
 FPC_W = 6.5                               # 0.5 mm 12P の FPC ケーブルの幅
 J6 = dict(x0=-17.05, x1=-12.55, y0=-8.85, y1=8.85, h=2.0)  # 電子ペーパー用 FPC コネクタ（JUSHUO AFC07 24P、口は -X）。高さは要確認
+U2 = dict(x0=-17.2, x1=-14.1, y0=-14.25, y1=-11.15, h=1.1)   # DRV2605L（上面の左下、VSSOP-10）。-X の壁のリップに近いのでそこだけ切る
 J3 = dict(x=-16.2, y=-12.1, l=2.0, w=4.6, h=0.6)  # 電池の線のはんだ付けパッド（基板の裏。コネクタは使わない。下へ盛ったはんだまで）
 SW_BODY = (6.7, 2.6, 1.4)                 # 電源スイッチ PCM12 (幅 x, 奥行き y, 高さ z)。メイン基板の上、-Y の壁ぎわ
 SW_ACT, SW_TRAVEL = (1.3, 1.55), 1.5
@@ -210,7 +211,8 @@ xx0 = XIAO_X1 - XIAO["l"]
 lip_keepout = [box(xx0 - 0.3, XIAO_X1 + 1.5, XIAO_CY - XIAO["w"] / 2 - 0.3, XIAO_CY + XIAO["w"] / 2 + 0.3, MB_TOP - 0.1, 30),
                box(UWB_X0 - 0.3, UWB_X1 + 1.5, UWB_Y0 - 0.3, UWB_Y1 + 0.3, MB_TOP - 0.1, 30),
                box(SW_X - SW_BODY[0] / 2 - 0.3, SW_X + SW_BODY[0] / 2 + 0.3, -50, SW_Y1 + SW_BODY[1] + 0.4, MB_TOP - 0.1, 30),
-               box(-50, J6["x0"] + 1.2, J6["y0"] - 0.5, J6["y1"] + 0.5, MB_TOP - 0.1, 30)]   # 電子ペーパーのコネクタと FPC
+               box(-50, J6["x0"] + 1.2, J6["y0"] - 0.5, J6["y1"] + 0.5, MB_TOP - 0.1, 30),   # 電子ペーパーのコネクタと FPC
+               box(-50, U2["x1"] + 0.3, U2["y0"] - 0.3, U2["y1"] + 0.3, MB_TOP - 0.1, 30)]   # DRV2605L
 for k in lip_keepout:
     lip = lip.cut(k)
 lip = lip.cut(cq.Workplane("XY").pushPoints(POSTS).circle(2.2).extrude(30).translate((0, 0, MB_TOP - 0.1)))   # ねじの頭

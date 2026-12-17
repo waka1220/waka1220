@@ -211,6 +211,7 @@ def check(s):
               **{k: w.parts[k] for k in ("battery", "foam", "sensor", "lra", "display")}}
     allowed = {("sens_pins", "sensor"), ("wire_lra", "lra")}         # ピンはセンサーの穴を通る・線の根元は LRA に付いている
     ok = True
+    s = {k: v for k, v in s.items() if v is not None}     # 裏に部品がないときなど、空のものは除く
     for gn, gs in s.items():
         for on, os_ in others.items():
             if (gn, on) in allowed:
@@ -251,7 +252,8 @@ if __name__ == "__main__":
     check(s)
     asm = cq.Assembly()
     for k, v in s.items():
-        asm.add(v, name=k, color=cq.Color(*COLORS[k]))
+        if v is not None:
+            asm.add(v, name=k, color=cq.Color(*COLORS[k]))
     for k in ("shell_bottom", "battery", "foam", "sensor", "lra"):
         asm.add(w.bottom if k == "shell_bottom" else w.parts[k], name=k, color=cq.Color(*COLORS[k]))
     asm.add(w.parts["display"], name="display", color=cq.Color(*COLORS["display"]))   # 電子ペーパー（上シェルの天井に貼る）
