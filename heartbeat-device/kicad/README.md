@@ -17,12 +17,18 @@ cd ../cad && python watch_pcb3d.py   # 基板の 3D と、ケース（watch.py�
 `route_watch.py` までやり直す（Freerouting の結果は毎回少し変わる）。
 
 いまの基板の配線は `route_watch.py` で、3 回まわしても残った EPD_PREVGL の 1 本（D1 の 2 番）だけを
-`fix_prevgl.py` で手で足したもの（D1 のすぐ上のビアから裏を通して C18 のそばへ）:
+`fix_prevgl.py` で手で足したもの（D1 のすぐ上のビアから裏を通して C18 のそばへ）。
+そのあと XIAO を ESP32S3 Plus のフットプリントに替えたとき、配線し直すと 4〜5 本残ったので、
+`patch_xiao_s3p.py` で前の配線をそのまま写し、電池の穴（U1.15）のまわりだけ手で直した:
 
 ```
 python gen_pcb.py --watch
 python route_watch.py freerouting-2.1.0.jar   # 1 本残って止まる（基板は保存される）
 python fix_prevgl.py                         # 残りの 1 本を足して GND ベタを流しなおす
+# XIAO を S3 Plus に替えたあと（いまの基板）:
+python gen_pcb.py --watch
+git show 4d8c690:heartbeat-device/kicad/watch/watch.kicad_pcb > /tmp/routed.kicad_pcb   # C3 のときの配線
+python patch_xiao_s3p.py /tmp/routed.kicad_pcb
 python gen_jlc.py
 ```
 
@@ -33,7 +39,7 @@ Freerouting の結果は毎回変わるので、`fix_prevgl.py` の座標はい�
   X = バンドの方向（USB-C は +X の端面）、Y = 腕に沿う方向。
 - **UWB アンテナの下は基板なし**: モジュールの外形は Dwgs.User に描いてある（x 6.07〜17.6, y 6.99〜19.01、アンテナの辺が +X）。アンテナ部（辺から 3.7 mm）の下と、その先の角（x ≥ 13.6, y ≥ 6.69）を切り欠いた。
 - **電池の上（-Y 側の列）は裏に何も出さない**: 基板と断熱フォームの間は 0.2 mm。
-  XIAO の BAT+ / BAT−（U1 15/16、XIAO の裏の VBAT / GND パッドの真下）のスルーホールのはんだだけは裏に来るので、平らに仕上げる。
+  XIAO の BAT+（U1.15、XIAO の裏の VBAT パッドの下、φ0.6 の穴）のスルーホールのはんだだけは裏に来るので、平らに仕上げる。
 - **DRV2605L（U2）と C7–C9 は上面の左下**（J6 と SW1 の間）。JLCPCB の上面だけの実装で載せてもらう。そのため R4・R5・C4 を 0.9 mm 右へずらした。
   U2 の端は -X の壁のリップに近いので、ケースのリップはそこだけ切ってある（`cad/watch.py` の `U2`）。
 - 裏（センサー・LRA の上）: LRA のパッド J5、心拍センサー用の丸ピン IC ソケット J1。
@@ -122,7 +128,7 @@ DRC（KiCad 7 の pcbnew で確認）で残るのは次だけ。どれも分か�
 
 | 記号 | フットプリント |
 |---|---|
-| U1 | `pebble:XIAO_ESP32S3Plus_SMD`（XIAO ESP32S3 Plus。ふちのパッドで直接はんだ付け。パッドは Seeed 公式の `XIAO-ESP32-S3-Plus-SMD` と同じ寸法。15/16 = 裏の VBAT / GND パッド（公式の 32/33）の真下のスルーホール φ0.7）|
+| U1 | `pebble:XIAO_ESP32S3Plus_SMD`（XIAO ESP32S3 Plus。ふちのパッドで直接はんだ付け。パッドの幅・位置は Seeed 公式の `XIAO-ESP32-S3-Plus-SMD` と同じ（外の端だけ 0.17 mm 短い）。15 = 裏の VBAT パッド（公式の 32）の下のスルーホール φ0.6。裏の GND パッドは XIAO の中でふちの GND とつながっているので穴なし）|
 | U2 | `Package_SO:VSSOP-10_3x3mm_P0.5mm`（DRV2605L、上面。OUT+/OUT− 側を LRA に向ける）|
 | J5 | `pebble:LRA_Pads_SMD`（**裏**。2.0×1.6 mm のパッド 2 つ、3 mm 間隔。LRA の線をはんだ付け）|
 | C7, C8 / C9 | 0603 / 0805（U2 のすぐそば）|
@@ -136,8 +142,9 @@ DRC（KiCad 7 の pcbnew で確認）で残るのは次だけ。どれも分か�
 ## 基板を発注する前に確認すること
 
 1. **XIAO は ESP32S3 Plus**。フットプリントは Seeed 公式の KiCad ライブラリ（GitHub の Seeed-Studio/OPL_Kicad_Library、
-   `XIAO-ESP32-S3-Plus-SMD`）の寸法を 180° 回して使った。裏の VBAT / GND パッド（公式の 32/33）の真下に 15/16 のスルーホールがある。
+   `XIAO-ESP32-S3-Plus-SMD`）の寸法を 180° 回して使った。裏の VBAT パッド（公式の 32）の下に 15 のスルーホール（φ0.6）がある。
    XIAO を載せたあと、メイン基板の裏からこの穴にはんだを流し込んで XIAO のパッドとつなぐ。
+   裏の GND パッド（公式の 33）は XIAO の中でふちの GND とつながっているので、穴は開けていない。
    ふちに増えたパッド（D11〜D19）と裏の小さいパッドは使わないので、基板側に銅はない（はんだが流れても何にもつながらない）。
 2. **J3 のコネクタ**は手元の LiPo のコネクタ（JST PH 2.0 / 1.25 mm など）に合わせる。
 3. **U2 の向き**: 1 ピンの印（VSSOP の丸いくぼみ）を確かめてから載せる。OUT+/OUT−（7・9 ピン）が LRA 側（+x）。

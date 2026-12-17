@@ -21,7 +21,7 @@
 | D10 | GPIO9 | UWB_MOSI | J9.9 → MOSI、電子ペーパー SDA（J6.14） |
 | A1 | GPIO2 | VBAT_SENSE | 電池電圧 ÷2（R4/R5 220k, C4 100nF） |
 | 3V3 | – | 3V3 | MAX30102 VIN, DRV2605L (U2) VDD・EN, 電子ペーパー VDDIO・VCI（J6.15/16）と昇圧回路, UWB モジュール（J9.1/2）, プルアップ |
-| BAT+ / BAT- | 裏面パッド（VBAT / GND） | VBAT_SW / GND | SW1 経由で LiPo |
+| BAT+ | 裏面の VBAT パッド | VBAT_SW | SW1 経由で LiPo（基板の穴から裏ではんだを流す。裏の GND パッドはふちの GND と同じなので使わない） |
 | U.FL | – | – | 2.4 GHz 外付けアンテナ |
 
 デバイス間通信: 心拍のやりとりは **ESP-NOW**（ESP32-S3 の 2.4 GHz、U.FL アンテナ）で機器どうし直接。ルーターもスマホも使わない。UWB（M5Stamp UWB F）は相手との距離を測るだけに使う。
