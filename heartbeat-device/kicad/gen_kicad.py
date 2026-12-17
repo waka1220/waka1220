@@ -67,7 +67,7 @@ XIAO_LEFT = [("1", "D0/A0"), ("2", "D1/A1"), ("3", "D2/A2"), ("4", "D3"), ("5", 
 XIAO_RIGHT = [("14", "5V"), ("13", "GND"), ("12", "3V3"), ("11", "D10/MOSI"), ("10", "D9/MISO"), ("9", "D8/SCK"), ("8", "D7/RX")]
 
 
-def xiao_symbol_text():
+def xiao_symbol_text(name="XIAO_ESP32C3", desc="Seeed Studio XIAO ESP32C3 module (USB-C, LiPo charger, U.FL antenna)", url="https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/"):
     pins = []
     for i, (num, nm) in enumerate(XIAO_LEFT):
         y = 7.62 - 2.54 * i
@@ -84,16 +84,16 @@ def xiao_symbol_text():
         t = types.get(num, "bidirectional")
         pins.append(f'      (pin {t} line (at 15.24 {y:.2f} 180) (length 2.54)\n'
                     f'        (name "{nm}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))')
-    return f'''  (symbol "XIAO_ESP32C3" (pin_names (offset 1.016)) (in_bom yes) (on_board yes)
+    return f'''  (symbol "{name}" (pin_names (offset 1.016)) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 11.43 0) (effects (font (size 1.27 1.27))))
-    (property "Value" "XIAO_ESP32C3" (at 0 -16.51 0) (effects (font (size 1.27 1.27))))
+    (property "Value" "{name}" (at 0 -16.51 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "pebble:XIAO_ESP32C3_THT" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
-    (property "Datasheet" "https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
-    (property "ki_description" "Seeed Studio XIAO ESP32C3 module (USB-C, LiPo charger, U.FL antenna)" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
-    (symbol "XIAO_ESP32C3_0_1"
+    (property "Datasheet" "{url}" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+    (property "ki_description" "{desc}" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+    (symbol "{name}_0_1"
       (rectangle (start -12.7 10.16) (end 12.7 -13.97) (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "XIAO_ESP32C3_1_1"
+    (symbol "{name}_1_1"
 {chr(10).join(pins)}
     )
   )'''
@@ -191,6 +191,57 @@ def wire_pads_footprint_text(n=5, pitch=2.0):
   (fp_rect (start {-w:.2f} -1.25) (end {w:.2f} 1.25) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))
   (fp_rect (start {-w + 0.2:.2f} -1.0) (end {w - 0.2:.2f} 1.0) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))
 {pads}
+)
+'''
+
+
+# XIAO ESP32S3 Plus。Seeed 公式の KiCad ライブラリ（Seeed-Studio/OPL_Kicad_Library の
+# "Seeed Studio XIAO Series Library/XIAO-ESP32-S3-Plus-SMD.kicad_mod"）の寸法を、USB-C が -X を向くように 180° 回した。
+# 公式は USB-C が +X、1 番ピンが (7.62, -8.255)。ここでは (x, y) -> (-x, -y)。
+S3P_EDGE_Y = 8.255                     # ふちのパッドの列（中心）
+S3P_EDGE_SIZE = (0.95, 2.032)          # 公式のパッド（幅 x 長さ）
+# 裏の電池パッド（公式 32 = VBAT、33 = GND。2.5 x 1.1 mm）の真下にスルーホールを開け、基板の裏からはんだを流し込む
+XIAO_S3P_BAT = [("15", 5.518, 0.994), ("16", 5.518, -1.006)]   # 15 = BAT+（VBAT）、16 = BAT-（GND）
+# 公式の 15〜23（ふちの追加のパッド、D11〜D19）と 24〜31・34（裏のパッド）は使わないので、銅を置かず Fab に印だけ描く
+S3P_EXTRA_EDGE = [(-6.35, 8.655), (-3.81, 8.655), (-1.27, 8.655), (1.27, 8.655), (3.81, 8.655), (6.35, 8.655),
+                  (6.35, -8.655), (3.81, -8.655), (1.27, -8.655)]
+S3P_BOTTOM = [(-8.636, 1.27), (-8.636, -1.27), (-6.096, 1.27), (-6.096, -1.27),
+              (-3.556, 1.27), (-3.556, -1.27), (-1.016, 1.27), (-1.016, -1.27)]
+
+
+def xiao_s3p_smd_footprint_text():
+    """XIAO ESP32S3 Plus をメイン基板に直接はんだ付けする版（ふちの半円の穴）。USB-C は -X"""
+    w, l = S3P_EDGE_SIZE
+    pads = []
+    for i in range(7):                       # 1..7 = D0..D6 (USB 側から)
+        pads.append((str(i + 1), -7.62 + 2.54 * i, S3P_EDGE_Y))
+    for k in range(7):                       # 14..8 = 5V, GND, 3V3, D10, D9, D8, D7 (USB 側から)
+        pads.append((str(14 - k), -7.62 + 2.54 * k, -S3P_EDGE_Y))
+    out = [f'  (pad "{n}" smd roundrect (at {x:.3f} {y:.3f}) (size {w} {l}) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.25))'
+           for n, x, y in pads]
+    for n, x, y in XIAO_S3P_BAT:
+        out.append(f'  (pad "{n}" thru_hole oval (at {x:.3f} {y:.3f}) (size 2.2 1.1) (drill 0.7) (layers "*.Cu" "*.Mask"))')
+    fab = []
+    for x, y in S3P_EXTRA_EDGE:
+        fab.append(f'  (fp_rect (start {x - 0.475:.3f} {y - 0.616:.3f}) (end {x + 0.475:.3f} {y + 0.616:.3f}) (stroke (width 0.05) (type default)) (fill none) (layer "F.Fab"))')
+    for x, y in S3P_BOTTOM:
+        fab.append(f'  (fp_circle (center {x:.3f} {y:.3f}) (end {x + 0.85:.3f} {y:.3f}) (stroke (width 0.05) (type default)) (fill none) (layer "F.Fab"))')
+    fab.append('  (fp_rect (start 0.625 -2.525) (end 3.125 0.275) (stroke (width 0.05) (type default)) (fill none) (layer "F.Fab"))')
+    fab.append(f'  (fp_text user "BAT+" (at {XIAO_S3P_BAT[0][1]:.2f} {XIAO_S3P_BAT[0][2] + 1.3:.2f}) (layer "F.Fab") (effects (font (size 0.6 0.6) (thickness 0.1))))')
+    fab.append(f'  (fp_text user "BAT-" (at {XIAO_S3P_BAT[1][1]:.2f} {XIAO_S3P_BAT[1][2] - 1.3:.2f}) (layer "F.Fab") (effects (font (size 0.6 0.6) (thickness 0.1))))')
+    return f'''(footprint "XIAO_ESP32S3Plus_SMD" (version 20221018) (generator pebble_gen)
+  (layer "F.Cu")
+  (descr "Seeed XIAO ESP32S3 Plus surface-mounted by its castellated pads, USB-C toward -X. Edge pads from Seeed's official XIAO-ESP32-S3-Plus-SMD footprint (rotated 180 deg). Pads 15/16 = plated holes under the bottom-side VBAT/GND pads (official pads 32/33), filled with solder from the back. Extra edge pads (D11-D19) and bottom pads are not used: drawn on F.Fab only")
+  (attr smd)
+  (fp_text reference "REF**" (at 0 -10.6) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_text value "XIAO_ESP32S3_Plus" (at 0 10.6) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))
+  (fp_text user "USB-C" (at -8.5 0 90) (layer "F.SilkS") (effects (font (size 0.8 0.8) (thickness 0.12))))
+  (fp_rect (start -10.5 -8.9) (end 10.5 8.9) (stroke (width 0.12) (type default)) (fill none) (layer "F.SilkS"))
+  (fp_rect (start -10.5 -8.9) (end 10.5 8.9) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))
+  (fp_rect (start -12.1 -4.5) (end -6.5 4.5) (stroke (width 0.1) (type default)) (fill none) (layer "F.Fab"))
+  (fp_rect (start -12.2 -9.4) (end 11.0 9.4) (stroke (width 0.05) (type default)) (fill none) (layer "F.CrtYd"))
+{chr(10).join(fab)}
+{chr(10).join(out)}
 )
 '''
 
@@ -529,17 +580,19 @@ def build_uwb():
 def build_watch():
     """腕時計型のメイン基板（1 枚）。UWB は M5Stamp UWB F を FPC ケーブルでつなぐ"""
     s = Sch()
-    custom_text = "(kicad_symbol_lib (version 20220914) (generator pebble_gen)\n" + xiao_symbol_text() + "\n)\n"
-    s.lib("pebble:XIAO_ESP32C3", custom_text)
+    custom_text = "(kicad_symbol_lib (version 20220914) (generator pebble_gen)\n" + xiao_symbol_text(
+        "XIAO_ESP32S3_Plus", "Seeed Studio XIAO ESP32S3 Plus module (USB-C, LiPo charger, U.FL antenna)",
+        "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/") + "\n)\n"
+    s.lib("pebble:XIAO_ESP32S3_Plus", custom_text)
 
-    # ---- U1 XIAO（USB-C をケースの端面へ）
-    s.place("pebble:XIAO_ESP32C3", "U1", "XIAO_ESP32C3", 63.5, 63.5, fp="pebble:XIAO_ESP32C3_SMD", ref_at=(0, -11.43), val_at=(0, 16.51))
+    # ---- U1 XIAO ESP32S3 Plus（USB-C をケースの端面へ）
+    s.place("pebble:XIAO_ESP32S3_Plus", "U1", "XIAO_ESP32S3_Plus", 63.5, 63.5, fp="pebble:XIAO_ESP32S3Plus_SMD", ref_at=(0, -11.43), val_at=(0, 16.51))
     u1 = {"1": "EPD_CS", "2": "VBAT_SENSE", "3": "EPD_RST", "4": "UWB_CS", "5": "SDA", "6": "SCL", "7": "EPD_DC",
           "8": "UWB_IRQ", "9": "UWB_SCK", "10": "UWB_MISO", "11": "UWB_MOSI", "12": "+3V3", "13": "GND", "14": "NC",
           "15": "VBAT_SW", "16": "GND"}
     for n, net in u1.items():
         s.connect("U1", n, net, stub=10.16 if n == "12" else 5.08)
-    s.text("U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD9 = BOOT button (use as pairing button after boot)\nD0/D8/D9 are strapping pins. D8-D10 = SPI shared by the UWB module (J9) and the e-paper (J6, write-only):\nR6 pulls UWB_CS high so D9 stays high at boot, R7 pulls EPD_CS (D0 = GPIO2) high\nD6 = EPD_DC (also U0TXD: boot log only toggles DC while EPD_CS is high)\nBAT+/BAT- (15/16): plated holes under the XIAO's back pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON\nMOD (TBD): XIAO charger ISET resistor 2.7k -> R = 1000/I, chosen once the battery is known", 48.26, 93.98)
+    s.text("XIAO ESP32S3 Plus. U.FL: 2.4GHz FPC antenna (stick it inside the lid, away from the UWB antenna)\nD0-D10 = GPIO1-6, 43, 44, 7-9. None matters at boot (D2 = GPIO3 selects JTAG only if an eFuse is burned; BOOT = GPIO0 on the XIAO)\nD8-D10 = SPI shared by the UWB module (J9) and the e-paper (J6, write-only):\nR6 pulls UWB_CS high, R7 pulls EPD_CS (D0 = GPIO1) high\nD6 = EPD_DC (also U0TXD: boot log only toggles DC while EPD_CS is high)\nBAT+/BAT- (15/16): plated holes under the XIAO's back VBAT/GND pads,\nsoldered from the main board's back (keep the solder flat: battery foam is below).\nCharging works only when SW1 is ON. The extra edge pads D11-D19 are left unconnected", 48.26, 93.98)
 
     # ---- J1 MAX30102 module: low-profile round-pin socket on the board's back, the sensor's pins plug in from below
     s.place("Connector_Generic:Conn_01x07", "J1", "MAX30102_socket", 142.24, 55.88,
@@ -739,6 +792,7 @@ def write_project():
     fpdir.mkdir(exist_ok=True)
     (fpdir / "XIAO_ESP32C3_THT.kicad_mod").write_text(xiao_footprint_text())
     (fpdir / "XIAO_ESP32C3_SMD.kicad_mod").write_text(xiao_smd_footprint_text())
+    (fpdir / "XIAO_ESP32S3Plus_SMD.kicad_mod").write_text(xiao_s3p_smd_footprint_text())
     (fpdir / "LRA_Pads_SMD.kicad_mod").write_text(lra_pads_footprint_text())
     (fpdir / "BAT_Pads_SMD.kicad_mod").write_text(bat_pads_footprint_text())
     (fpdir / "Wire_Pads_1x05_P2.0mm_SMD.kicad_mod").write_text(wire_pads_footprint_text())

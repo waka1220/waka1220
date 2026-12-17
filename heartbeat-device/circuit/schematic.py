@@ -27,7 +27,7 @@ def pin(name, side, anchor=None, **kw):
 with schemdraw.Drawing(show=False) as d:
     d.config(unit=2.2)
 
-    # ---------------- U1 XIAO ESP32C3 ----------------
+    # ---------------- U1 XIAO ESP32S3 Plus ----------------
     u1 = elm.Ic(pins=[
         pin("BAT-", "left", "BATN"), pin("BAT+", "left", "BATP"),
         pin("GND", "left"), pin("5V", "left", "V5"), pin("3V3", "left", "V33"),
@@ -35,7 +35,7 @@ with schemdraw.Drawing(show=False) as d:
         pin("A1", "right", "A1"), pin("D5 SCL", "right", "D5"),
         pin("D4 SDA", "right", "D4"), pin("D3", "right", "D3"),
         pin("D2", "right", "D2"), pin("U.FL", "top", "ANT"),
-    ], edgepadW=1.4, edgepadH=0.6, pinspacing=0.9, w=8.0, label="U1  XIAO ESP32C3", lblloc="bottom", lblofst=0.3).at((0, 0)).right()
+    ], edgepadW=1.4, edgepadH=0.6, pinspacing=0.9, w=8.0, label="U1  XIAO ESP32S3 Plus", lblloc="bottom", lblofst=0.3).at((0, 0)).right()
     d += u1
     d += tag(u1.V33, "3V3", "left")
     d += tag(u1.V5, "NC", "left")

@@ -279,7 +279,7 @@ def watch_board():
     for i, (x, y) in enumerate(W_POSTS):
         bd.hole(f"H{i + 1}", x, y)
 
-    bd.fp("pebble", "XIAO_ESP32C3_SMD", "U1", "XIAO_ESP32C3", *W_XIAO, 180, libdir=mylib)
+    bd.fp("pebble", "XIAO_ESP32S3Plus_SMD", "U1", "XIAO_ESP32S3_Plus", *W_XIAO, 180, libdir=mylib)
     # 電子ペーパーの FPC コネクタ。フットプリントの口（ローカル y = +3.65）を -X へ向ける
     bd.fp("Connector_FFC-FPC", "Jushuo_AFC07-S24FCA-00_1x24-1MP_P0.50_Horizontal", "J6", "EPD_FPC_24P",
           W_J6[0] + 3.65, W_J6[1], -90)
