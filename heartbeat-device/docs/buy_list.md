@@ -28,7 +28,7 @@ URL の見方:
 |---|---|---|---|---|---|---|---|
 | **XIAO ESP32S3 Plus**（U1） | 1 | **0**（手持ちを使う。2 台分 2 個あるか確かめる） | ¥1,477 | ¥0 | スイッチサイエンス | [商品ページ](https://www.switch-science.com/products/10470) | ¥1,477、在庫 100+（12/17 時点）。手持ちを使うので買わない。アンテナは箱に入っている付属の FPC アンテナを使う（ロッドアンテナはケースに入らない） |
 | **M5Stamp UWB モジュール F 版**（FPC コネクタ・ケーブル付き） | 1 | **2** | ¥4,631 | ¥9,262 | スイッチサイエンス | [商品ページ](https://www.switch-science.com/products/11375) | ¥4,631、在庫 100+（12/17 時点）。「FPC コネクタ、FPC ケーブル付き」のほうを選ぶ（ケーブルなしの 11374 ではない） |
-| **電子ペーパー GDEY0154D67**（1.54 インチ、200×200、白黒） | 1 | **2** | 未確認 | 未確認 | Good Display（メーカー）の通販 buy-lcd.com／Waveshare 公式 | [buy-lcd.com の GDEY0154D67](https://www.buy-lcd.com/products/154-inch-electronic-paper-display-200x200-partial-refresh-digital-price-tags-sreen-gdey0154d67)／[Waveshare 1.54inch e-Paper（Raw）](https://www.waveshare.com/1.54inch-e-paper.htm) | AliExpress 以外で買う。パネルだけ（アダプタ基板・HAT・Module は不要）。SSD1681・FPC 24 ピン 0.5 mm・外形 31.8×37.32×1.0 mm を確かめる。-T03（タッチ）・-FL / -FT（ライト）・(B)(G)（カラー）は別物。Waveshare の白黒 Raw（V2）は同じ SSD1681 の 24 ピンで、代わりに使える見込み |
+| **電子ペーパー GDEY0154D67**（1.54 インチ、200×200、白黒） | 1 | **2**（決定。割れやすいので予備に 3 でもよい） | 未確認 | 未確認 | buy-lcd.com（Good Display の通販、決定） | [GDEY0154D67](https://www.buy-lcd.com/products/154-inch-electronic-paper-display-200x200-partial-refresh-digital-price-tags-sreen-gdey0154d67) | パネルだけを選ぶ（アダプタ基板・HAT・Module は不要）。SSD1681・FPC 24 ピン 0.5 mm・外形 31.8×37.32×1.0 mm を確かめる。-T03（タッチ）・-FL / -FT（ライト）・(B)(G)（カラー）は別物 |
 | **MAX30102 モジュール（ピン 7 本が 1 列、緑の基板が多い）** | 1 | **20 個入り × 1**（¥3,400、決定） | ¥170（20 個 ¥3,400） | ¥3,400 | Amazon | [商品ページ（選んだもの、20 個入り）](https://amzn.asia/d/06wtkXzQ) | **ふちに穴が 1 列に 7 個並び、印刷が「VIN SCL SDA INT IRD RD GND」のもの**（緑の基板が多い。同じ形で黒もある。「472」の抵抗が 3 個載っている）。紫の 5 ピン（VIN・GND・SCL・SDA・INT）や、穴が 4 個＋3 個の 2 列に分かれた黒いものは J1 に差せない。目安の大きさ 21×16 mm 前後。20 個あるので、抵抗外しの練習・予備・寸法を測る用にも使える。届いたら「472」の抵抗 3 個を外す |
 | **LRA 振動子 Vybronics VG1040003D**（M1） | 1 | **2**（予備を入れるなら 3） | 未確認 | 未確認 | Digi-Key / Mouser | [Digi-Key 検索](https://www.digikey.jp/ja/products/result?keywords=VG1040003D)／[Mouser 検索](https://www.mouser.jp/c/?q=VG1040003D) | φ10×4 mm、170 Hz。スイッチサイエンスには置いていなかった |
 | **LiPo 電池 402030（HXJNLDC 3.7V 220 mAh）**（保護回路付き、BT1） | 1 | **2 個入り × 2**（4 個、決定） | ¥860（2 個入り ¥1,720） | ¥3,440 | Amazon | [商品ページ（選んだもの）](https://amzn.asia/d/0eu0BLBx) | 容量を測ったデータあり（224.7 mAh）。★4.0・2,108 件。保護回路込みで 5×20.5×31 mm 以内、線が 30 mm 以上か届いたら確かめる。コネクタは切って基板の裏の J3 に直接はんだ付けする。はんだ付けの前にテスターで赤が＋か確かめる |
@@ -57,7 +57,7 @@ URL の見方:
 ## メモ
 
 - 秋月電子のサイトは 12/17 に見たときメンテナンス中で、中を確かめられなかった。検索ページで品名を確かめて選ぶ。
-- 電子ペーパーは AliExpress 以外で買う。国内（スイッチサイエンス・Amazon.co.jp）では白黒のパネルだけのものが見つからなかった（12/19）。buy-lcd.com と Waveshare は値段・在庫・日本への送料をこちらから見られなかったので、商品ページで確かめる。
+- 電子ペーパーは AliExpress 以外で買う。国内（スイッチサイエンス・Amazon.co.jp）では白黒のパネルだけのものが見つからなかった（12/19）。buy-lcd.com（Good Display の通販）で買うことにした（12/19）。値段・在庫・日本への送料をこちらから見られなかったので、商品ページで確かめる。
 - Digi-Key / Mouser / Amazon / モノタロウは、こちらからはページを開けなかったので、検索ページのリンクにしてある。型番が合っているかを商品ページで確かめる。
 - まとめ買いで送料を減らす: スイッチサイエンス（UWB）、秋月電子（ソケット・ピン）、Digi-Key か Mouser（振動子・スイッチ）。
 - ケースは 3D プリント（PETG）。自分のプリンタか、JLCPCB の 3D プリントでも頼める。
