@@ -67,7 +67,7 @@ XIAO_LEFT = [("1", "D0/A0"), ("2", "D1/A1"), ("3", "D2/A2"), ("4", "D3"), ("5", 
 XIAO_RIGHT = [("14", "5V"), ("13", "GND"), ("12", "3V3"), ("11", "D10/MOSI"), ("10", "D9/MISO"), ("9", "D8/SCK"), ("8", "D7/RX")]
 
 
-def xiao_symbol_text(name="XIAO_ESP32C3", bat_minus=True, desc="Seeed Studio XIAO ESP32C3 module (USB-C, LiPo charger, U.FL antenna)", url="https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/"):
+def xiao_symbol_text(name="XIAO_ESP32C3", bat_minus=True, desc="Seeed Studio XIAO ESP32C3 module (USB-C, LiPo charger, U.FL antenna)", url="https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/", fp="pebble:XIAO_ESP32C3_THT"):
     pins = []
     for i, (num, nm) in enumerate(XIAO_LEFT):
         y = 7.62 - 2.54 * i
@@ -88,7 +88,7 @@ def xiao_symbol_text(name="XIAO_ESP32C3", bat_minus=True, desc="Seeed Studio XIA
     return f'''  (symbol "{name}" (pin_names (offset 1.016)) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 11.43 0) (effects (font (size 1.27 1.27))))
     (property "Value" "{name}" (at 0 -16.51 0) (effects (font (size 1.27 1.27))))
-    (property "Footprint" "pebble:XIAO_ESP32C3_THT" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+    (property "Footprint" "{fp}" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (property "Datasheet" "{url}" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (property "ki_description" "{desc}" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (symbol "{name}_0_1"
@@ -592,7 +592,7 @@ def build_watch():
     s = Sch()
     custom_text = "(kicad_symbol_lib (version 20220914) (generator pebble_gen)\n" + xiao_symbol_text(
         "XIAO_ESP32S3_Plus", False, "Seeed Studio XIAO ESP32S3 Plus module (USB-C, LiPo charger, U.FL antenna)",
-        "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/") + "\n)\n"
+        "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/", "pebble:XIAO_ESP32S3Plus_SMD") + "\n)\n"
     s.lib("pebble:XIAO_ESP32S3_Plus", custom_text)
 
     # ---- U1 XIAO ESP32S3 Plus（USB-C をケースの端面へ）
@@ -769,7 +769,7 @@ def write_watch():
     d.mkdir(exist_ok=True)
     sch = build_watch()
     sch.save(d / "watch.kicad_sch", "Heartbeat Pebble v1 (watch)",
-             "XIAO ESP32C3 + Stamp UWB F (FPC) + DRV2605L + 1.54in e-paper (FPC) + MAX30102", paper="A3", rev="v1")
+             "XIAO ESP32S3 Plus + Stamp UWB F (FPC) + DRV2605L + 1.54in e-paper (FPC) + MAX30102", paper="A3", rev="v1")
     (d / "sym-lib-table").write_text(
         '(sym_lib_table\n  (lib (name "pebble")(type "KiCad")(uri "${KIPRJMOD}/../pebble.kicad_sym")(options "")(descr "Heartbeat pebble custom symbols"))\n)\n')
     (d / "fp-lib-table").write_text(

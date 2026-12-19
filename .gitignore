@@ -3,3 +3,5 @@ __pycache__/
 heartbeat-device/kicad/out/*.net
 heartbeat-device/kicad/out/*.rpt
 heartbeat-device/kicad/out/route/
+.venv/
+heartbeat-device/tools/*.jar

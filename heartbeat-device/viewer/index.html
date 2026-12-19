@@ -1,0 +1,341 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
+<title>心拍ペブル v1 腕時計型</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — 設計レビュー用のエンジニアリングシート
+   IDEA 製品の分解図ページ。石の中に心臓が入っている
+   PICTURE 回して分解できる 3D アセンブリ、LRA が心拍のリズムで光る
+   COLOUR 白地、墨、シグナルレッド（心拍）、グレー1色
+   TYPE Archivo 幅広 800 + Noto Sans JP
+   LAYOUT 上にタイトルと数値、全幅の 3D、その下に 3 列（部品・設計の要点・次に決めること） */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f2f2f2);--red:light-dark(#e4002b,#ff3b55);--mute:light-dark(#6b6b6b,#a3a3a3);--rule:light-dark(#dcdcdc,#2c2c2c);--stage:light-dark(#f3f3f1,#181818);--chip:light-dark(#ffffff,#202020)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Archivo",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{border-top:6px solid var(--red);padding-bottom:20px}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+h1{font:900 clamp(32px,5vw,50px)/1.08 "Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:0}
+h1 span{font-family:"Archivo",sans-serif;font-stretch:112%;font-weight:800}
+.lede{margin:10px 0 0;color:var(--mute);max-width:62ch}
+.figs{display:flex;gap:28px;flex-wrap:wrap}
+.figs div{display:grid}
+.figs b{font:800 clamp(26px,3.2vw,36px)/1 "Archivo",sans-serif;font-stretch:112%;white-space:nowrap}
+.figs small{font-size:13px;color:var(--mute)}
+.stage{position:relative;display:flex;flex-direction:column;background:light-dark(#ffffff,#181818);border-block:1px solid var(--rule)}
+.view{position:relative;order:0;height:min(62vh,600px);min-height:340px}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.ctrl{order:1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px max(5vw,16px) 16px;border-top:1px solid var(--rule)}
+.pill{display:flex;align-items:center;gap:10px;background:var(--chip);border:1px solid var(--rule);border-radius:999px;padding:6px 14px;font-size:14px;min-height:44px}
+.pill input[type=range]{width:120px;accent-color:var(--red)}
+button{font:600 14px "Noto Sans JP",sans-serif;color:var(--ink);background:var(--chip);border:1px solid var(--rule);border-radius:999px;padding:0 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.legend{order:-1;display:flex;flex-wrap:wrap;gap:6px;padding:14px max(5vw,16px) 12px;border-bottom:1px solid var(--rule)}
+.legend button{min-height:36px;font-weight:400;display:flex;gap:8px;align-items:center;font-size:13px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend button[aria-pressed=false]{opacity:.45;background:var(--chip);color:var(--ink)}
+.legend button[aria-pressed=true]{background:var(--chip);color:var(--ink);border-color:var(--rule)}
+.hint{font-size:13px;color:var(--mute)}
+.cols{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:clamp(20px,3vw,44px)}
+h2{font:800 20px/1.3 "Noto Sans JP",sans-serif;margin:0 0 12px;padding-top:10px;border-top:3px solid var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:700;color:var(--mute);font-size:13px}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+td i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:6px}
+.scroll{overflow-x:auto}
+ol,ul{margin:0;padding-left:1.2em}
+li{margin-bottom:10px}
+li b{display:block}
+.q li::marker{color:var(--red);font-weight:800}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+code{font-size:13px;background:var(--stage);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.circ{border-top:1px solid var(--rule)}
+.circ .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+.circ .info{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+.sch img{max-width:1100px;margin:0 auto}
+.sch{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:12px;overflow-x:auto}
+.sch img{display:block;width:100%;min-width:640px;max-width:none}
+.circ h2 small{font-weight:400;color:var(--mute);font-size:14px;margin-left:8px}
+.warn li{margin-bottom:8px}
+@media(max-width:900px){.circ .info{grid-template-columns:1fr}}
+@media(max-width:900px){.cols{grid-template-columns:1fr 1fr}.cols>section:first-child{grid-column:1/-1}}
+@media(max-width:600px){.head{grid-template-columns:1fr}.cols{grid-template-columns:1fr}.hint{display:none}.pill input[type=range]{width:90px}table{font-size:13px}th,td{padding:6px 4px}}
+@media(max-width:700px){.view{height:58vh;min-height:300px}.ctrl{padding:12px 16px}.legend{order:2;padding:12px 16px 16px;border-bottom:0;border-top:1px solid var(--rule)}}
+</style>
+
+<header class="band"><div class="wrap head">
+  <div>
+    <h1>心拍ペブル <span>v1</span> 腕時計型</h1>
+    <p class="lede">Apple Watch のバンドで手首に着ける。裏の台座のセンサーで手首の心拍を測り、相手の心拍は裏の LRA が「ドッ・クン」と手首に返す。心拍が上がると、電子ペーパー（1.54 インチ）におばちゃんからの短い質問が出る。</p>
+    <p class="lede"><a href="pcb.html" style="color:var(--red);font-weight:700">メイン基板の 3D と配置図を見る →</a>（配線まで済み。JLCPCB に出すガーバーあり）</p>
+  </div>
+  <div class="figs">
+    <div><b>45.6×52.6×19.0</b><small>外形 mm（裏の台座 +0.8）</small></div>
+    <div><b>44/45/49</b><small>Apple Watch バンド（mm 用）</small></div>
+    <div><b>200×200</b><small>電子ペーパー 1.54 インチ</small></div>
+  </div>
+</div></header>
+
+<div class="stage" id="stage">
+  <div class="view" id="view"><div class="load" id="load">3D モデルを読み込み中…</div></div>
+  <div class="legend" id="legend"></div>
+  <div class="ctrl">
+    <label class="pill" for="ex">分解 <input id="ex" type="range" min="0" max="1" step="0.01" value="0.55"></label>
+    <button id="cut" aria-pressed="true">断面</button>
+    <button id="ver" aria-pressed="false">v2 爪あり</button>
+    <button id="beat" aria-pressed="true">鼓動</button>
+    <button id="v-iso">斜め</button>
+    <button id="v-top">上</button>
+    <button id="v-side">横</button>
+    <button id="v-usb">USB・バンド側</button>
+    <span class="hint">ドラッグで回転・ホイールで拡大</span>
+  </div>
+</div>
+
+<main class="band"><div class="wrap cols">
+  <section>
+    <h2>中に入るもの</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>部品</th><th>寸法 mm</th><th>位置</th></tr></thead>
+      <tbody id="parts"></tbody>
+    </table></div>
+    <p class="note">寸法のうち「要実測」は手元の実物を測って <code>cad/watch.py</code> の数値を差し替える。石型は <code>cad/pebble.py</code> に残してある。</p>
+  </section>
+  <section>
+    <h2>設計の要点</h2>
+    <ul>
+      <li><b>バンドを止めない側は丸くふくらむ</b>上から見ると、USB 側とスイッチ側の側面が弧を描く超楕円。横から見ると、その側面は真ん中がふくらんで上面へ大きくすぼむ。腕に沿う方向は 52.6 mm。バンドの溝がある両端だけは平ら。裏の近くは心拍センサーが角まで来るのですぼめていない。</li>
+      <li><b>Apple Watch バンドがそのまま付く</b>12 時・6 時の両端に、44/45/49 mm 用バンドのスライド溝を直接開けた。溝は裏に寄せて（中心が裏から 3.8 mm）、バンドが手首の近くから出るようにした。溝の長さは試し刷りで合った 28 mm。電池側（-Y）の側面にだけ口があり、そこから差し込むと反対側の壁で止まって真ん中に収まる。奥の真ん中にバンドのロックピンが落ちる穴がある。入口は試し刷りで少しきつかったので 3.2 mm に広げた。</li>
+      <li><b>センサーのチップを肌に当てる</b>裏に 0.8 mm 出っ張った台座を作り、MAX30102 のチップ（5.6×3.3 mm）がちょうど通る窓から、台座の面より 0.1 mm 出す。窓はチップが通れば足りる。大きくすると外の光が入る。大事なのは、チップが肌に触れていること、まわりが光を通さないこと、バンドで軽く押し付けること。</li>
+      <li><b>画面は 1.54 インチの電子ペーパー</b>Good Display の GDEY0154D67（200×200 の白黒。Seeed の 104990843 も同じパネル）。書き換えるときだけ電気を使い、電源を切っても絵が残る。表示は数秒に 1 回変われば足りるので電子ペーパーにした。フォントを入れれば漢字・ひらがなも出せる。バックライトはないので暗い所では読めない。</li>
+      <li><b>パネルは天井の裏に貼るだけ</b>パネル（37.3×31.8×1.0 mm）は長い辺をバンドの方向へ向け、ふたの天井の裏のくぼみに両面テープで貼る。表には表示部（27 mm 角）の窓だけが開き、まわりの 1.0 mm の縁がパネルを押さえるので、押さえ枠とねじは要らなくなった。表示部はパネルの中で片側に寄っているので、窓はケースの真ん中から USB 側へ 3 mm ずれる。</li>
+      <li><b>パネルの FPC は折り返して基板に差す</b>パネルから出る FPC（長さ 14.3 mm、24 ピン）を、USB と反対の端ですぐ下へ 180° 折り返し、壁ぎわを下りてメイン基板のコネクタ J6 に横から差す。使う長さは約 13.3 mm で 0.9 mm 余る。電子ペーパーを動かす昇圧回路（コイル・トランジスタ・ダイオード 3 個・コンデンサ 10 個）はメイン基板に載せた。</li>
+      <li><b>センサーはソケットに挿すだけ</b>センサーの上面からメイン基板の裏までは 4.5 mm しかなく、普通のピンソケットとピンヘッダは入らない。基板の裏に高さ 3 mm 前後の丸ピン IC ソケット（1 列 7 ピン）を付け、センサーには樹脂を外したピンを 7 本立てる。基板を入れるとピンがソケットに 2.5 mm ほど刺さる。線のはんだ付けはない。</li>
+      <li><b>3 段重ね</b>下から、裏ぶたの上に電池の列とセンサー・LRA の列が並び（電池の線は基板を削らず、電池の端からすぐ上げて基板の裏のパッド J3 に下から手ではんだ付けする）、その上にメイン基板（M2 ねじ 2 本と壁ぞいの受けで支える）、基板の上に XIAO・UWB モジュール・電子ペーパーのコネクタと電源回路、いちばん上のふたの裏に電子ペーパー。電池は XIAO の真上ではなくなり、充電 IC の熱とは基板 1 枚ぶん離れた。電池の上には 1 mm の断熱フォーム（5 mm 厚の電池なら外す）。</li>
+      <li><b>UWB は M5Stamp UWB F をケーブルでつなぐ</b>QM33120W の載ったモジュール（12×11.5 mm）を、メイン基板の FPC コネクタ J9 と付属のケーブル（0.5 mm 12 ピン）でつなぐ。モジュールは基板の上に寝かせて両面テープで留め、アンテナの辺（約 3.7 mm）を USB 側の端の角に出した。その下はメイン基板を切り欠いて銅箔をなくす。ケーブルは 60 mm と長いので基板の上で折りたたむ（短い同面ケーブルに替えてもよい）。LRA の真上になるので、届く距離は実物で確かめる。</li>
+      <li><b>USB-C はバンドの溝と同じ端面</b>XIAO を横向きにして、USB-C を片方の端面の、バンドの溝の上に出した（溝との間は 1 mm）。バンドを付けたままでも挿せるが、根元の太いケーブルだとバンドに当たることがある。電源スイッチは電池側の側面から操作する。</li>
+      <li><b>充電電流は電池に合わせる</b>XIAO の充電電流は約 370 mA 固定で、200 mAh 前後の電池には強すぎることがある。充電 IC の電流設定抵抗 2.7 kΩ を付け替えて下げられる（抵抗 ≈ 1000 ÷ 電流 A。200 mAh を 0.5C なら 10 kΩ で約 100 mA、熱も 0.5 W → 0.13 W）。何 kΩ にするかは電池の容量と最大充電電流がわかってから決める。電池は 200 mAh 前後・保護回路付きのもの（コネクタは切って使う）。</li>
+      <li><b>電池の線は直接はんだ付け</b>JST コネクタはプラグを挿すと背が高いのでやめた。電池のプラグを切り、線を基板の切り欠きに通して、赤を J3 の +、黒を − にはんだ付けする。赤黒が逆の品もあるので、付ける前にテスターで + を確かめる。</li>
+      <li><b>ケースは PETG で印刷</b>PLA は 55〜60 ℃ で柔らかくなるので使わない。下シェルは黒など光を通さない色にして、外の光がセンサーに入らないようにする。裏の台座のまわりは宙に浮くので、下シェルはベッドからのサポートが要る。印刷の向きと設定は <code>cad/README.md</code>。</li>
+      <li><b>上下はほぼ半分ずつ</b>高さ 9.4 mm（メイン基板の少し上）で分割し、下シェルのリップ（1.8 mm）をふたに差し込む。USB-C の穴は上下にまたがる。バンドの溝と基板のねじ（電池の列とセンサーの列の間の 2 本）は下シェル側。</li>
+      <li><b>上下の留め方は 2 通り試す</b>v1 はリップのはめ合いだけ（<code>watch_shell_top.stl</code> / <code>watch_shell_bottom.stl</code>）。v2 はそれにガチャガチャのカプセルのような爪を足したもの（<code>watch_shell_top_v2.stl</code> / <code>watch_shell_bottom_v2.stl</code>）。下シェルのリップから、幅 5・厚さ 0.9・長さ 4.5 mm の腕を ±Y の壁に 2 本ずつ立て、先の爪が上シェルの内壁のくぼみに 0.5 mm 引っかかる。上から押すとカチッとはまり、強く引けば外れる。上の「v2 爪あり」で切り替えて見られる。</li>
+      <li><b>高さは 19.0 mm に戻した</b>液晶ボード（1.6 + 1.8 mm）のために 19.3 mm に上げていたが、電子ペーパーは 1.0 mm なので元に戻した。中にはまだ 4.7 mm ほど余りがあり、もっと薄くできる。</li>
+    </ul>
+  </section>
+  <section>
+    <h2>次に決めること</h2>
+    <ol class="q">
+      <li><b>バンドの溝を合わせる</b>試し刷り片に手持ちのバンドを差して、きつさ・ガタを見る。またはバンドの差し込み部をノギスで測る（長さ・厚み・入口のくびれ）。<code>SLOT_NECK</code> / <code>SLOT_IN</code> を直す。</li>
+      <li><b>MAX30102 基板の実測</b>縦横、チップの位置と高さ、裏のチップ以外の部品の高さ、ピン列の位置とどちらの端が VIN かを測る。丸ピン IC ソケットの高さも測る。チップを台座の面にそろえるのに使う。</li>
+      <li><b>手首で測れるか</b>ケースを作る前に、ブレッドボードで手首の甲側にセンサーを当て、バンドで軽く押さえたときの波形を確かめる。</li>
+      <li><b>XIAO のフットプリントを照合する</b>メイン基板は配線まで済み、JLCPCB に出すガーバーを <code>kicad/jlc/watch_gerber.zip</code> に出した（<a href="pcb.html" style="color:var(--red)">基板のページ</a>）。注文の前に、XIAO の足と裏の BAT+ / BAT− の位置を Seeed 公式のものと照合する。</li>
+      <li><b>UWB のケーブルの向き</b>電源を入れる前に、J9 の 1・2 番がモジュールの 3V3、7・11 番が GND に届いているかテスターで確かめる。逆に挿すと 3V3 と GND がつながる。</li>
+      <li><b>電子ペーパーの FPC の向き</b>パネルの FPC の接点が上向きか下向きかで、J6 に使うコネクタ（上接点・下接点）が変わる。パネルを手に取って確かめてから JLCPCB で部品を選ぶ。FPC が出る高さも測って、折り返しの逃げを合わせる。</li>
+      <li><b>JLCPCB の部品を選ぶ</b>上面の部品 29 個（14 種類）の BOM と位置のファイルを、ガーバーと一緒に <code>kicad/jlc/</code> に出した。基板は 2 層・板厚 1.0 mm で頼む。LCSC の番号は空欄なので、JLCPCB の画面で値と大きさから選ぶ（Basic を優先すると追加料金がかからない）。</li>
+      <li><b>C3 のアンテナの置き場所</b>付属アンテナの大きさを測って、ふたの裏の電子ペーパーの外側に貼る。</li>
+      <li><b>USB-C とスイッチの実測</b>USB-C が基板端から出ている量と、スイッチのレバーの寸法を測って位置を合わせる。</li>
+      <li><b>届いた電池に充電電流を合わせる</b>電池は 402030（4×20×30 mm、200〜220 mAh、保護回路付き）に決めた。届いたら容量と最大充電電流（仕様書・販売ページ）を確かめて、XIAO の抵抗を付け替えるか・何 kΩ にするかを決める。早見表は <code>circuit/README.md</code> の注意点 7。付け替えたら USB 電流計で確かめる。</li>
+    </ol>
+  </section>
+</div></main>
+
+<section class="band circ"><div class="wrap">
+  <h2>回路図 <small>同じ名前のラベル同士がつながっている</small></h2>
+  <div class="grid">
+    <div class="sch"><img src="schematic.svg" alt="XIAO ESP32S3 Plus、MAX30102 モジュール、DRV2605L と LRA、電子ペーパー用 FPC コネクタ J6 とその昇圧回路、UWB 用 FPC コネクタ J9、LiPo 電池・スイッチ・分圧抵抗の回路図"></div>
+    <div class="info">
+      <div class="scroll"><table>
+        <thead><tr><th>XIAO</th><th>ネット</th><th>つながる先</th></tr></thead>
+        <tbody>
+          <tr><td class="n">D4 / GPIO6</td><td>SDA</td><td>MAX30102・ハプティクドライバ、4.7k で 3V3</td></tr>
+          <tr><td class="n">D5 / GPIO7</td><td>SCL</td><td>MAX30102・ハプティクドライバ、4.7k で 3V3</td></tr>
+          <tr><td class="n">D0 / GPIO2</td><td>EPD_CS</td><td>J6 12 番 → 電子ペーパーの CS（10k → 3V3）</td></tr>
+          <tr><td class="n">D6 / GPIO21</td><td>EPD_DC</td><td>J6 11 番 → 電子ペーパーの D/C</td></tr>
+          <tr><td class="n">D2 / GPIO4</td><td>EPD_RST</td><td>J6 10 番 → 電子ペーパーのリセット（10k → 3V3）</td></tr>
+          <tr><td class="n">D3 / GPIO5</td><td>UWB_CS</td><td>J9 10 番 → UWB の CSn（10k → 3V3）</td></tr>
+          <tr><td class="n">D7 / GPIO20</td><td>UWB_IRQ</td><td>J9 4 番 → UWB の IRQ</td></tr>
+          <tr><td class="n">D8–D10</td><td>SCK / MISO / MOSI</td><td>J9 12・8・9 番 → UWB の SPI。SCK と MOSI は電子ペーパー（J6 13・14 番）と共用</td></tr>
+          <tr><td class="n">A1 / GPIO3</td><td>VBAT_SENSE</td><td>電池電圧 ÷2（220k×2）</td></tr>
+          <tr><td class="n">BAT+ / BAT−</td><td>VBAT_SW</td><td>スイッチ経由で LiPo（裏面パッド）</td></tr>
+        </tbody>
+      </table></div>
+      <ul class="warn">
+        <li><b>I²C は 1 本で共有</b>MAX30102 は 0x57、DRV2605L は 0x5A でかぶらない。DRV2605L はメイン基板に直接載せ、LRA の線は基板の裏のパッド J5 にはんだ付けする（基板の中で OUT+ / OUT− につながる）。</li>
+        <li><b>センサー基板のプルアップを外す</b>「472」の抵抗 3 個は 1.8 V 側につながっていることが多い。外して R1・R2 で 3.3 V に引き上げる。</li>
+        <li><b>ピンは全部使い切った</b>電子ペーパーの BUSY と心拍センサーの INT はつながない。電子ペーパーは書き換えのあと決まった時間だけ待ち（全体で 2 秒くらい）、センサーは FIFO を一定の間隔で読みに行く。</li>
+        <li><b>スイッチ OFF だと充電できない</b>XIAO の充電回路は BAT パッドの先にあるため。</li>
+        <li><b>D8・D9 は UWB の SPI と兼用</b>起動モードを決めるピンなので、CS を 10k で High にして起動中は UWB モジュールを黙らせる。動作中は BOOT ボタンを押さない。D0 も起動モードのピンなので、電子ペーパーの CS の 10k プルアップで High にしておく。</li>
+        <li><b>UWB は ch9 で屋内のみ</b>日本では ch5（6.5 GHz）は使えない。M5Stamp UWB は ch9（約 8 GHz）。電源のリップルは 12 mVpp 以下が指定なので、XIAO の 3V3 で足りなければ低ノイズの LDO を足す。</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const PARTS = [
+  {id:"shell_top",   name:"上シェル（ふた）", size:"45.6×52.6×9.6", pos:"z 9.4–19.0・表示部の窓", col:"#c4c7cc", ex:30},
+  {id:"display",     name:"電子ペーパー GDEY0154D67", size:"37.3×31.8×1.0（表示部 27 角）", pos:"ふたの天井の裏に両面テープで貼る", col:"#e6e6de", ex:24},
+  {id:"epd_fpc",     name:"電子ペーパーの FPC", size:"24 ピン・長さ 14.3", pos:"USB と反対の端で折り返して J6 へ", col:"#d98c33", ex:18},
+  {id:"epd_conn",    name:"電子ペーパー用コネクタ J6", size:"0.5 mm 24 ピン・高さ 2", pos:"メイン基板の上・USB と反対の端", col:"#1f1f1f", ex:12},
+  {id:"xiao",        name:"XIAO ESP32S3 Plus", size:"21×17.8×4.5", pos:"メイン基板の上・USB-C をバンド側の端面へ", col:"#2e5eb8", ex:12},
+  {id:"uwb",         name:"UWB モジュール M5Stamp UWB F", size:"12×11.5×2.8", pos:"メイン基板の上に寝かせる・両面テープ", col:"#b8bcc7", ex:12},
+  {id:"uwb_antenna", name:"UWB アンテナ部", size:"12×3.7（下の基板は切り欠く）", pos:"USB 側の端の角・LRA の上", col:"#e65a4d", ex:12},
+  {id:"uwb_fpc",     name:"FPC コネクタ J9・ケーブル", size:"0.5 mm 12 ピン・ケーブル 60 mm", pos:"メイン基板の上・J9 から UWB モジュールの裏へ", col:"#d98c33", ex:12},
+  {id:"batt_conn",   name:"電池のパッド J3", size:"線を直接はんだ付け", pos:"メイン基板の裏・電池の端の真上（線を下から手ではんだ付け）", col:"#ecebe4", ex:12},
+  {id:"switch",      name:"電源スイッチ PCM12", size:"6.7×2.6×1.4", pos:"メイン基板の上・電池側の側面のくぼみから操作", col:"#333338", ex:12},
+  {id:"mainboard",   name:"メイン基板", size:"35.4×41.4×1", pos:"z 6.8–7.8・M2 ねじ 2 本・アンテナの下は切り欠き", col:"#1f6b42", ex:8},
+  {id:"foam",        name:"断熱フォーム", size:"厚さ 1（独立気泡 PE）", pos:"電池の上（5 mm 厚の電池なら外す）", col:"#f5e073", ex:5},
+  {id:"battery",     name:"LiPo 200 mAh（402030）", size:"30×20×4（厚さ 5 まで）", pos:"裏ぶたの上・メイン基板の下（片側の列）", col:"#c9c9cd", ex:3},
+  {id:"sens_socket", name:"センサー用 丸ピン IC ソケット J1", size:"1×7・高さ約 3（要実測）", pos:"メイン基板の裏・センサーのピン列の真上", col:"#2a2a2e", ex:6},
+  {id:"sens_pins",   name:"センサーのピン（樹脂なし）", size:"7 本・φ0.5 前後", pos:"センサーから上へ立ててソケットに刺す", col:"#d4af37", ex:2},
+  {id:"sensor",      name:"MAX30102（緑の 7 ピン）", size:"21×16（要実測）", pos:"裏の台座・チップが肌に当たる", col:"#7a3a8c", ex:0},
+  {id:"lra",         name:"LRA VG1040003D", size:"φ10×4", pos:"裏ぶたの上・センサーの横（電池と反対の列）", col:"#e4002b", ex:0},
+  {id:"band",        name:"Apple Watch バンド", size:"幅 27.6（溝 28 mm に合わせる）・厚さ 2.6（形は仮）", pos:"両端の溝に差して手首に一周", col:"#38455c", ex:-24},
+  {id:"shell_bottom",name:"下シェル", size:"45.6×52.6×10.2", pos:"裏の台座〜z 9.4・両端にバンドの溝", col:"#9a9ea6", ex:-24},
+];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("#parts").innerHTML = PARTS.map(p => `<tr><td><i style="background:${p.col}"></i>${esc(p.name)}</td><td class="n">${esc(p.size)}</td><td>${esc(p.pos)}</td></tr>`).join("");
+$("#legend").innerHTML = PARTS.map(p => `<button aria-pressed="true" data-id="${p.id}"><i style="background:${p.col}"></i>${esc(p.name)}</button>`).join("");
+
+const stage = $("#stage"), vbox = $("#view");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!window.THREE) { $("#load").textContent = "3D ライブラリを読み込めなかった。再読み込みしてみて。"; }
+else start();
+
+// データ URI の読み込みはビューアで止められるので、JSON の中の base64 を自分で戻して GLB にしてから渡す
+async function loadModel(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const j = await res.json();
+  const uri = j.buffers[0].uri, b64 = uri.slice(uri.indexOf(",") + 1);
+  const s = atob(b64), bin = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i);
+  delete j.buffers[0].uri;
+  let js = new TextEncoder().encode(JSON.stringify(j));
+  const jl = Math.ceil(js.length / 4) * 4, bl = Math.ceil(bin.length / 4) * 4;
+  const glb = new Uint8Array(12 + 8 + jl + 8 + bl), dv = new DataView(glb.buffer);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, glb.length, true);
+  dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true);
+  glb.fill(0x20, 20, 20 + jl); glb.set(js, 20);
+  dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004E4942, true);
+  glb.set(bin, 28 + jl);
+  return new Promise((ok, ng) => new THREE.GLTFLoader().parse(glb.buffer, "", ok, ng));
+}
+window.loadModel = loadModel;
+function start() {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({antialias:true, alpha:true}); }
+  catch (e) { $("#load").textContent = "このブラウザでは 3D（WebGL）を表示できない。"; return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.localClippingEnabled = true;
+  vbox.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 5000);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7f7a, 0.95));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(1, 2, 1.4); scene.add(sun);
+  const controls = new THREE.OrbitControls(cam, renderer.domElement);
+  controls.enableDamping = true;
+
+  const nodes = {}; let up = new THREE.Vector3(0,0,1), unit = 1, center = new THREE.Vector3(), radius = 50;
+  const clip = new THREE.Plane(new THREE.Vector3(0,-1,0), 0);
+  let cutOn = true, beatOn = !reduce, v2 = false;
+  const shown = {};   // 凡例で消した部品
+  // v1（はめ合いだけ）と v2（爪あり）で上下のシェルを入れ替える
+  function applyVis() {
+    for (const k in nodes) {
+      const id = k.replace(/_v2$/, ""), isV2 = k !== id, paired = isV2 || !!nodes[k + "_v2"];
+      nodes[k].obj.visible = shown[id] !== false && (!paired || isV2 === v2);
+    }
+    $("#ver").setAttribute("aria-pressed", v2);
+  }
+
+  loadModel("assembly.json").then(g => {
+    const root = g.scene; scene.add(root);
+    root.traverse(o => {
+      const p = PARTS.find(p => p.id === o.name.replace(/_v2$/, ""));
+      if (p && !nodes[o.name]) nodes[o.name] = {obj:o, base:o.position.clone(), p};
+      if (o.isMesh) {
+        o.material = new THREE.MeshStandardMaterial({color:o.material.color, roughness:.62, metalness:0, side:THREE.DoubleSide, clippingPlanes:[clip]});
+      }
+    });
+    // 向きと断面は本体だけで決める（バンドを入れると一番薄い向きが変わる）
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    root.traverse(o => { if (!o.isMesh) return; let a = o; while (a && a.name !== "band") a = a.parent; if (!a) box.expandByObject(o); });
+    const size = box.getSize(new THREE.Vector3());
+    box.getCenter(center);
+    const dims = [size.x, size.y, size.z], ax = dims.indexOf(Math.min(...dims));
+    up = new THREE.Vector3(ax===0?1:0, ax===1?1:0, ax===2?1:0);
+    const longAx = dims.indexOf(Math.max(...dims));
+    const across = [0,1,2].find(i => i!==ax && i!==longAx);
+    clip.normal.copy(new THREE.Vector3(across===0?-1:0, across===1?-1:0, across===2?-1:0));
+    clip.constant = center.getComponent(across);
+    unit = Math.max(...dims) / 64;
+    // カメラはバンドまで入る大きさに合わせる
+    const full = new THREE.Box3().setFromObject(root), fs = full.getSize(new THREE.Vector3());
+    full.getCenter(center);
+    radius = Math.max(fs.x, fs.y, fs.z);
+    cam.up.copy(up);
+    controls.target.copy(center).addScaledVector(up, -4*unit);
+    view("iso");
+    $("#load").remove();
+    applyExplode(); applyCut(); applyVis();
+  }).catch(e => { console.error(e); const l = $("#load"); if (l) l.textContent = "モデルを読み込めなかった。"; });
+
+  function view(k) {
+    const t = controls.target, r = radius * (stage.clientWidth < 600 ? 3.1 : 2.2);
+    const side = new THREE.Vector3().crossVectors(up, new THREE.Vector3(1,0,0)).lengthSq() > .5 ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0);
+    const front = new THREE.Vector3().crossVectors(up, side).normalize();
+    const d = k==="usb" ? side.clone().addScaledVector(up,.25).addScaledVector(front,-.35) : k==="top" ? up.clone().addScaledVector(front,.001) : k==="side" ? front.clone().negate() : front.clone().negate().multiplyScalar(.9).addScaledVector(up,.75).addScaledVector(side,-.55);
+    cam.position.copy(t).addScaledVector(d.normalize(), r);
+    controls.update();
+  }
+  function applyExplode() {
+    const e = +$("#ex").value;
+    for (const k in nodes) { const {obj, base, p} = nodes[k]; obj.position.copy(base).addScaledVector(up.clone().applyQuaternion(obj.parent.getWorldQuaternion(new THREE.Quaternion()).invert()), p.ex*e*unit); }
+  }
+  function applyCut() { renderer.clippingPlanes = []; scene.traverse(o => { if (o.isMesh) o.material.clippingPlanes = cutOn ? [clip] : []; }); $("#cut").setAttribute("aria-pressed", cutOn); }
+
+  $("#ex").addEventListener("input", applyExplode);
+  $("#cut").onclick = () => { cutOn = !cutOn; applyCut(); };
+  $("#ver").onclick = () => { v2 = !v2; applyVis(); };
+  $("#beat").setAttribute("aria-pressed", beatOn);
+  $("#beat").onclick = () => { beatOn = !beatOn; $("#beat").setAttribute("aria-pressed", beatOn); };
+  $("#v-iso").onclick = () => view("iso"); $("#v-top").onclick = () => view("top"); $("#v-side").onclick = () => view("side"); $("#v-usb").onclick = () => view("usb");
+  $("#legend").addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on);
+    shown[b.dataset.id] = on; applyVis();
+  });
+
+  const red = new THREE.Color("#e4002b"), dim = new THREE.Color("#6e1020");
+  function beat(t) {
+    const ph = (t/1000) % (60/68);               // 68 bpm
+    const pulse = Math.exp(-(((ph-.05)/.035)**2)) + .55*Math.exp(-(((ph-.27)/.035)**2));  // ドッ・クン
+    return pulse;
+  }
+  const ro = new ResizeObserver(() => { const w = vbox.clientWidth, h = vbox.clientHeight; renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); });
+  ro.observe(vbox);
+  renderer.setAnimationLoop(t => {
+    const l = nodes.lra;
+    if (l) l.obj.traverse(o => { if (o.isMesh) { const k = beatOn ? beat(t) : 0; o.material.color.copy(dim).lerp(red, .35+.65*Math.min(k,1)); o.material.emissive.copy(red).multiplyScalar(.6*Math.min(k,1)); } });
+    controls.update(); renderer.render(scene, cam);
+  });
+}
+}
+</script>
+
+</body></html>

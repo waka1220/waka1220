@@ -5,13 +5,13 @@
     (title "Heartbeat Pebble v1 (watch)")
     (date "2026-12-03")
     (rev "v1")
-    (comment 1 "XIAO ESP32C3 + Stamp UWB F (FPC) + DRV2605L + 1.54in e-paper (FPC) + MAX30102")
+    (comment 1 "XIAO ESP32S3 Plus + Stamp UWB F (FPC) + DRV2605L + 1.54in e-paper (FPC) + MAX30102")
   )
   (lib_symbols
 (symbol "pebble:XIAO_ESP32S3_Plus" (pin_names (offset 1.016)) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 11.43 0) (effects (font (size 1.27 1.27))))
     (property "Value" "XIAO_ESP32S3_Plus" (at 0 -16.51 0) (effects (font (size 1.27 1.27))))
-    (property "Footprint" "pebble:XIAO_ESP32C3_THT" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+    (property "Footprint" "pebble:XIAO_ESP32S3Plus_SMD" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (property "Datasheet" "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (property "ki_description" "Seeed Studio XIAO ESP32S3 Plus module (USB-C, LiPo charger, U.FL antenna)" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
     (symbol "XIAO_ESP32S3_Plus_0_1"

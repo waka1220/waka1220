@@ -11,6 +11,7 @@ python gen_pcb.py --watch   # 部品の配置（配線なし）→ watch/watch.k
 python route_watch.py freerouting-2.1.0.jar   # 自動配線 + GND ベタ（Freerouting、Java 21）
 python gen_jlc.py           # JLCPCB に出すもの: ガーバー zip、BOM、CPL → jlc/
 cd ../cad && python watch_pcb3d.py   # 基板の 3D と、ケース（watch.py）との干渉チェック
+python ../tools/drc.py      # DRC（分かっている注意だけなら OK）。環境の作り方は ../docs/setup.md
 ```
 
 配線した基板は git に入れてある。`gen_pcb.py --watch` を走らせると配線が消えるので、配置を変えたときだけ
@@ -104,6 +105,8 @@ DRC（KiCad 7 の pcbnew で確認）で残るのは次だけ。どれも分か�
 
 ## ネット
 
+> この表には石型 v0 のころの内容が残っている（OLED の J6、JST の J3、裏の SW1、J7/J8 など）。腕時計型のピンとネットは `../circuit/README.md` の表と `kicad/watch/watch.kicad_sch` を見る。
+
 | ネット | つながる部品 |
 |---|---|
 | +3V3 | U1.12(3V3), U2.10/6(VDD), U2.5(EN), C8, C9, J1.1(VIN), J6.2(VCC), J7.1, R1–R3 |
@@ -126,6 +129,8 @@ DRC（KiCad 7 の pcbnew で確認）で残るのは次だけ。どれも分か�
 
 ## フットプリント
 
+> この表には石型 v0 のころの内容が残っている（OLED の J6、JST の J3、裏の SW1、J7/J8 など）。腕時計型のピンとネットは `../circuit/README.md` の表と `kicad/watch/watch.kicad_sch` を見る。
+
 | 記号 | フットプリント |
 |---|---|
 | U1 | `pebble:XIAO_ESP32S3Plus_SMD`（XIAO ESP32S3 Plus。ふちのパッドで直接はんだ付け。パッドの幅・位置は Seeed 公式の `XIAO-ESP32-S3-Plus-SMD` と同じ（外の端だけ 0.17 mm 短い）。15 = 裏の VBAT パッド（公式の 32）の下のスルーホール φ0.7（表の輪 φ1.0、裏は 2.4×1.4 mm の楕円のパッド）。裏の GND パッドは XIAO の中でふちの GND とつながっているので穴なし）|
@@ -140,6 +145,8 @@ DRC（KiCad 7 の pcbnew で確認）で残るのは次だけ。どれも分か�
 | SW1 | `SW_SPDT_PCM12`（基板の**裏**、平らな端。レバーは USB-C の下から端面へ）|
 
 ## 基板を発注する前に確認すること
+
+> 2（J3 のコネクタ）と 5（OLED）は石型 v0 のころの項目。腕時計型では電池は J3 のパッドに直接はんだ付けし、画面は電子ペーパー。
 
 1. **XIAO は ESP32S3 Plus**。フットプリントは Seeed 公式の KiCad ライブラリ（GitHub の Seeed-Studio/OPL_Kicad_Library、
    `XIAO-ESP32-S3-Plus-SMD`）の寸法を 180° 回して使った。裏の VBAT パッド（公式の 32）の下に 15 のスルーホール（φ0.7）がある。裏側のパッドは 2.4×1.4 mm と大きくしてあるので、ここにこて先を当てると熱が穴のメッキを通って上の XIAO のパッドまで届く。
